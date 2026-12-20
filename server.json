@@ -45,7 +45,7 @@
         },
         {
           "name": "MW_UPLOAD_DIR",
-          "description": "Folder(s) publish_model may upload files from (default: anywhere on this computer)",
+          "description": "Folder(s) publish_model may upload files from (default: the download folder)",
           "isRequired": false
         },
         {

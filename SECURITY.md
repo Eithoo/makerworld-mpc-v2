@@ -26,8 +26,8 @@ In scope:
 - `download_model`: writing outside the download folder, fetching from hosts other than Bambu
   Lab's file servers, exposing signed download links.
 - `publish_model`: reading or uploading local files other than the ones the user meant (outside
-  `MW_UPLOAD_DIR` when it is set, or with an extension it does not accept), or making a draft
-  public without the confirmation naming its files.
+  `MW_UPLOAD_DIR`, by default the download folder, or with an extension it does not accept), or
+  making a draft public without the confirmation naming its files.
 
 Out of scope:
 
@@ -61,7 +61,8 @@ Out of scope:
   them to Bambu Lab into a private draft of the account, without asking: only model formats
   MakerWorld accepts (STL, 3MF, STEP, ZIP, …) and JPG, PNG, WEBP or GIF pictures. A model that
   follows instructions planted in MakerWorld content could pick other files of those types, so
-  `MW_UPLOAD_DIR` limits uploads to chosen folders (symbolic links are resolved first). Submitting
+  uploads come only from `MW_UPLOAD_DIR`, by default the download folder (symbolic links are
+  resolved first). Submitting
   the draft, the step that makes it public, asks for confirmation and names every model file,
   photo and render. Confirmation dialogs show MakerWorld titles on one line and shortened, so a
   title cannot reword the question.

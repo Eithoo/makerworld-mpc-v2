@@ -14,10 +14,11 @@ export interface Config {
   /** Where download_model writes files. */
   downloadDir: string;
   /**
-   * Folders publish_model may upload files from (`MW_UPLOAD_DIR`, separated like PATH). Undefined:
-   * any absolute path on this computer.
+   * Folders publish_model may upload files from (`MW_UPLOAD_DIR`, separated like PATH). Default:
+   * the download folder, so a model following planted instructions cannot pick other files of this
+   * computer. `/` (or a drive root) allows any file.
    */
-  uploadDirs?: string[];
+  uploadDirs: string[];
   /** Largest file download_model keeps, in bytes (`MW_MAX_DOWNLOAD_MB`, default 1024 MB). */
   maxDownloadBytes: number;
   /** Where `makerworld-mcp login` keeps the token file. */
@@ -113,13 +114,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     /* ignore */
   }
   const xdg = expandHome(env.XDG_CONFIG_HOME) ?? join(homedir(), ".config");
+  const downloadDir = resolve(expandHome(env.MW_DOWNLOAD_DIR) ?? join(homedir(), "Downloads", "makerworld"));
   return {
     // `${user_config.…}`: a host that left an unset setting unreplaced. That is no token.
     token: unreplaced(env.MAKERWORLD_TOKEN),
     baseUrl: apiUrlEnv(env.MW_API_URL),
     instructions: env.MW_MCP_INSTRUCTIONS || undefined,
-    downloadDir: resolve(expandHome(env.MW_DOWNLOAD_DIR) ?? join(homedir(), "Downloads", "makerworld")),
-    uploadDirs: uploadDirsEnv(env.MW_UPLOAD_DIR),
+    downloadDir,
+    uploadDirs: uploadDirsEnv(env.MW_UPLOAD_DIR) ?? [downloadDir],
     maxDownloadBytes: (intEnv("MW_MAX_DOWNLOAD_MB", env.MW_MAX_DOWNLOAD_MB, 1) ?? 1024) * 1024 * 1024,
     configDir: resolve(expandHome(env.MW_CONFIG_DIR) ?? join(xdg, "makerworld-mcp")),
     requireElicitation: env.MW_REQUIRE_ELICITATION === "true",

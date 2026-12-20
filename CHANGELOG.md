@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Uploads only from the download folder by default
+
+- `publish_model` now uploads files only from `MW_UPLOAD_DIR`, and without it from the download folder (`MW_DOWNLOAD_DIR`, default `~/Downloads/makerworld`). Before, an unset `MW_UPLOAD_DIR` allowed any file on the computer with an accepted extension (model formats, ZIP, pictures). A model following instructions planted in MakerWorld content could then upload such files, for example private photos, to a draft without asking. **To keep the old behaviour**, set `MW_UPLOAD_DIR=/` (on Windows a drive root such as `C:\`), or list the folders your models and photos are in. The Claude Desktop extension's *Upload folder* field works the same way.
+
 ### Replies and confirmations
 
 - `post_comment` with `reply_to` checks that the comment belongs to the given model before it asks the user. The reply call takes only the comment id, so a wrong `model` used to name one model in the confirmation while the reply appeared under another. Now a comment that is not on the model is refused. A comment that is not among the 120 comments the tool reads (4 pages, like `list_comments`) is named as unchecked in the confirmation. A found comment is shown with its author and a short excerpt. Request snapshot `reply`: one more read (`GET /comment-service/commentandrating`) before the unchanged reply call.
