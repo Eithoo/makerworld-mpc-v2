@@ -200,11 +200,13 @@ export const PUBLIC_WRITE = {
 
 export const limitArg = (max = 50, def = 10) =>
   z.number().int().min(1).max(max).optional().describe(`Results per page (default ${def}, max ${max}).`);
+/** Highest offset the list tools take. */
+export const MAX_OFFSET = 10_000;
 export const offsetArg = z
   .number()
   .int()
   .min(0)
-  .max(10_000)
+  .max(MAX_OFFSET)
   .optional()
   .describe("Results to skip; pass next_offset of the previous page.");
 
@@ -251,10 +253,14 @@ export interface ListPage {
   raw: number;
 }
 
-/** Paging facts for a list result. Without a total, a full page means there may be more. */
+/**
+ * Paging facts for a list result. Without a total, a full page means there may be more. No next
+ * offset beyond MAX_OFFSET: the tools would refuse it.
+ */
 export function paging(p: ListPage) {
   const more = p.raw > 0 && (p.total !== undefined ? p.offset + p.raw < p.total : p.raw >= p.limit);
-  return { total: p.total ?? null, next_offset: more ? p.offset + p.raw : null };
+  const next = p.offset + p.raw;
+  return { total: p.total ?? null, next_offset: more && next <= MAX_OFFSET ? next : null };
 }
 
 export function pagingLine(p: ListPage, shown: number, noun: string): string {

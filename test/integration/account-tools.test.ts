@@ -497,9 +497,78 @@ describe("public writing", () => {
   it("post_comment replies to a comment", async () => {
     const a = api();
     const s = await start(a);
-    await s.call("post_comment", { model: 40146, text: "Thanks", reply_to: 55, user_confirmed: true });
-    expect(change(a)).toMatchObject({ method: "POST", path: "/comment-service/comment/55/reply" });
+    await s.call("post_comment", { model: 40146, text: "Thanks", reply_to: 7002, user_confirmed: true });
+    expect(change(a)).toMatchObject({ method: "POST", path: "/comment-service/comment/7002/reply" });
     expect(change(a).body.content).toBe("Thanks");
+  });
+
+  it("post_comment shows the comment a reply answers, also for a reply id", async () => {
+    const s = await start(api());
+    const ask = await s.call("post_comment", { model: 40146, text: "Thanks", reply_to: 7002 });
+    expect(ask.text).toContain("to comment 7002 by");
+    expect(ask.text).toContain('("Thanks for printing!")');
+    const toReply = await s.call("post_comment", { model: 40146, text: "Thanks", reply_to: 7003 });
+    expect(toReply.text).toContain("You're welcome.");
+  });
+
+  it("post_comment refuses a reply to a comment of another model", async () => {
+    const a = api();
+    const s = await start(a);
+    const res = await s.call("post_comment", {
+      model: 40146,
+      text: "Hi",
+      reply_to: 55,
+      user_confirmed: true,
+    });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain('Comment 55 is not a comment on "Benchy Test Boat"');
+    expect(changes(a)).toHaveLength(0);
+  });
+
+  it("post_comment says so when a reply's comment is beyond the comments it looks through", async () => {
+    // Full pages of other comments: the model has more comments than the lookup reads.
+    const page = {
+      total: 5000,
+      hits: Array.from({ length: 30 }, (_, i) => ({ type: 1, comment: { id: 100 + i, content: "x" } })),
+    };
+    const a = api(({ path }) => (path === "/comment-service/commentandrating" ? json(page) : undefined));
+    const s = await start(a);
+    const ask = await s.call("post_comment", { model: 40146, text: "Hi", reply_to: 55 });
+    expect(ask.text).toContain("do not include it");
+    expect(ask.text).toContain("whichever model comment 55 belongs to");
+    expect(a.calls.filter((c) => c.path === "/comment-service/commentandrating")).toHaveLength(4);
+    expect(changes(a)).toHaveLength(0);
+  });
+
+  it("rating and collection lookups say when they stopped looking", async () => {
+    const many = {
+      total: 900,
+      hits: Array.from({ length: 50 }, (_, i) => ({ id: 20_000 + i, instanceId: 30_000 + i, score: 5 })),
+    };
+    const a = api(({ path }) => (path === "/comment-service/rating/my" ? json(many) : undefined));
+    const s = await start(a);
+    const rate = await s.call("rate_print_profile", { rating_id: 1, stars: 3 });
+    expect(rate.text).toContain("not among the first 200 rating entries");
+    const del = await s.call("delete_comment", { rating_id: 1 });
+    expect(del.text).toContain("What it rates cannot be shown");
+
+    const full = {
+      total: 300,
+      hits: Array.from({ length: 100 }, (_, i) => ({ id: 600 + i, title: `C${i}` })),
+    };
+    const b = api(({ path }) => (path === "/design-service/my/favorites/listlite" ? json(full) : undefined));
+    const t = await start(b);
+    const save = await t.call("save_to_collection", { model: 40146, collection_id: 5 });
+    expect(save.text).toContain("not among the first 100 collections");
+  });
+
+  it("delete_comment refuses a rating the account does not have", async () => {
+    const a = api();
+    const s = await start(a);
+    const res = await s.call("delete_comment", { rating_id: 4242, user_confirmed: true });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain("no rating 4242");
+    expect(changes(a)).toHaveLength(0);
   });
 
   it("a confirmation dialog decides when the client has one", async () => {

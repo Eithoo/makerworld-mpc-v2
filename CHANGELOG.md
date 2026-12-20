@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Replies and confirmations
+
+- `post_comment` with `reply_to` checks that the comment belongs to the given model before it asks the user. The reply call takes only the comment id, so a wrong `model` used to name one model in the confirmation while the reply appeared under another. Now a comment that is not on the model is refused. A comment that is not among the 120 comments the tool reads (4 pages, like `list_comments`) is named as unchecked in the confirmation. A found comment is shown with its author and a short excerpt. Request snapshot `reply`: one more read (`GET /comment-service/commentandrating`) before the unchanged reply call.
+- `delete_comment` refuses a `rating_id` the account does not have, instead of asking about a rating it cannot show. `rate_print_profile`, `delete_comment`, `save_to_collection` and `manage_collection` now say when an id lies beyond the 200 ratings or 100 collections they read, instead of saying the account has none.
+
+### Text written by MakerWorld users
+
+- `get_user` marks the whole profile as user content (name, links and pinned models, not only the bio), and keeps each link on one line: a link with line breaks could pass as lines of the tool's own text.
+- `get_print_profile` marks the profile, its plates, its uploader and the model title; `get_contest` marks the awarded models; `download_model` shortens model and profile titles to one line and marks them.
+- Replies in `list_comments` stay indented after a line break, so they cannot pose as a comment entry of their own.
+- The "Similar" handles in the error for an unknown handle are shortened and marked.
+
+### Fixes
+
+- No `next_offset` beyond 10,000, the highest offset the list tools accept.
+- User ids are checked like model ids: `0` and numbers beyond the safe integer range are refused before a request.
+- `id` of models and `profile_id` of print profiles are optional in the output schemas, like every other field.
+
 ### Project
 
 - CI no longer tests on macOS. GitHub's macOS runners were often not available; on `main`, where runs wait for each other, a macOS job waiting for a runner held up every later run. Linux and Windows on Node 22 and 24 stay required.

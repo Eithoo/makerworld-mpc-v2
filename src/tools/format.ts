@@ -12,6 +12,7 @@ import type {
   UserDetail,
   UserSummary,
 } from "../mw/mappers.js";
+import { oneLine } from "../mw/mappers.js";
 import { bullet, n, UNTRUSTED } from "./util.js";
 
 const by = (c: CreatorSummary | undefined) =>
@@ -102,9 +103,12 @@ export function modelText(m: ModelDetail): string {
 }
 
 export function profileText(p: ProfileDetail, modelTitle: string | undefined): string {
+  const model = oneLine(modelTitle);
   const lines = [
+    // Profile and plate names, the uploader and the model title are user content like the notes.
+    `Print profile ${UNTRUSTED}:`,
     profileLine(p),
-    modelTitle ? `   Model: ${modelTitle}` : "",
+    model ? `   Model: ${model}` : "",
     "",
     bullet([
       p.also_fits?.length && `Also sliced for: ${p.also_fits.join(", ")}`,
@@ -162,7 +166,9 @@ export function commentLine(c: CommentSummary, index: number): string {
     c.text ? `   ${c.text.replace(/\n/g, "\n   ")}` : "",
     c.issues?.length ? `   Issues: ${c.issues.join(", ")}` : "",
     c.images?.length ? `   Photos: ${c.images.length}` : "",
-    ...(c.first_replies ?? []).map((r) => `   ↳ ${r.author ?? "reply"}: ${r.text}`),
+    ...(c.first_replies ?? []).map(
+      (r) => `   ↳ ${r.author ?? "reply"}: ${(r.text ?? "").replace(/\n/g, "\n     ")}`,
+    ),
   ]
     .filter(Boolean)
     .join("\n");
@@ -183,6 +189,8 @@ export function userLine(u: UserSummary, index?: number): string {
 
 export function userText(u: UserDetail): string {
   const lines = [
+    // Name, links and pinned model titles are written by the user as much as the bio.
+    `Profile ${UNTRUSTED}:`,
     `${u.name ?? "(unnamed)"}${u.handle ? ` (@${u.handle})` : ""} — uid ${u.uid ?? "?"}`,
     u.url ?? "",
     "",

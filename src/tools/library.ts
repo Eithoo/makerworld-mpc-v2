@@ -30,16 +30,33 @@ import {
 
 const collectionId = z.number().int().positive();
 
-/** The account's collections, the default one first and marked as such. */
-async function ownCollections(c: MakerWorldClient, signal?: AbortSignal): Promise<MyCollection[]> {
-  const mine = await c.myCollections({ limit: 100 }, signal);
-  const hits = (mine.hits ?? []).filter((x) => x.id !== mine.default?.id);
-  return [...(mine.default ? [{ ...mine.default, isDefault: true }] : []), ...hits];
+/** Collections of the account read in one request. */
+const COLLECTION_LOOKUP = 100;
+
+interface OwnCollections {
+  /** The default collection first, marked as such. */
+  list: MyCollection[];
+  /** Every collection of the account is in `list`. */
+  complete: boolean;
 }
 
-function findCollection(all: MyCollection[], id: number): MyCollection & { id: number } {
+async function ownCollections(c: MakerWorldClient, signal?: AbortSignal): Promise<OwnCollections> {
+  const mine = await c.myCollections({ limit: COLLECTION_LOOKUP }, signal);
+  const all = mine.hits ?? [];
+  const hits = all.filter((x) => x.id !== mine.default?.id);
+  return {
+    list: [...(mine.default ? [{ ...mine.default, isDefault: true }] : []), ...hits],
+    complete: all.length < COLLECTION_LOOKUP && (mine.total === undefined || all.length >= mine.total),
+  };
+}
+
+function findCollection({ list: all, complete }: OwnCollections, id: number): MyCollection & { id: number } {
   const hit = all.find((x) => x.id === id);
   if (hit?.id) return hit as MyCollection & { id: number };
+  if (!complete)
+    throw new InputError(
+      `Collection ${id} is not among the first ${COLLECTION_LOOKUP} collections of the account, which is as far as this tool looks. Change it on makerworld.com.`,
+    );
   throw new InputError(
     `The account has no collection ${id}. Own collections: ${
       all
@@ -101,7 +118,9 @@ export function registerLibraryTools(env: ToolEnv) {
       const signal = ctx.mcpReq.signal;
       const id = parseModelId(a.model);
       const all = await ownCollections(c, signal);
-      const target = a.collection_id ? findCollection(all, a.collection_id) : all.find((x) => x.isDefault);
+      const target = a.collection_id
+        ? findCollection(all, a.collection_id)
+        : all.list.find((x) => x.isDefault);
       if (!target?.id)
         throw new InputError(
           "The account has no default collection. Create one with manage_collection and pass its collection_id.",

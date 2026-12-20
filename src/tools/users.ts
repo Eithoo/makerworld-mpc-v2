@@ -2,7 +2,7 @@
 import * as z from "zod/v4";
 import { fold } from "../lib/text.js";
 import type { MakerWorldClient } from "../mw/client.js";
-import { collectionSummary, modelSummary, userDetail } from "../mw/mappers.js";
+import { collectionSummary, dialogTitle, modelSummary, userDetail } from "../mw/mappers.js";
 import { collectionLine, modelLine, userText } from "./format.js";
 import { toolInput } from "./input.js";
 import {
@@ -14,6 +14,7 @@ import {
   safe,
   type ToolEnv,
   text,
+  UNTRUSTED,
   userRef,
 } from "./util.js";
 
@@ -28,9 +29,13 @@ export async function resolveUid(
   signal?: AbortSignal,
   opts: { strict?: boolean } = {},
 ): Promise<number> {
-  if (typeof ref === "number") return ref;
-  const s = ref.trim();
-  if (/^\d+$/.test(s)) return Number(s);
+  const s = String(ref).trim();
+  if (typeof ref === "number" || /^\d+$/.test(s)) {
+    const uid = Number(s);
+    if (!Number.isSafeInteger(uid) || uid <= 0)
+      throw new InputError(`"${s.slice(0, 80)}" is not a user id. Pass a uid, '@handle' or a profile URL.`);
+    return uid;
+  }
   const handle = (s.match(/\/@([^/?#]+)/)?.[1] ?? s.replace(/^@/, "")).trim();
   if (!handle || /[\s/]/.test(handle))
     throw new InputError(
@@ -44,10 +49,10 @@ export async function resolveUid(
   if (!hit?.uid) {
     const near = hits
       .slice(0, 5)
-      .map((u) => `@${u.handle ?? u.name} (uid ${u.uid})`)
+      .map((u) => `@${dialogTitle(u.handle ?? u.name, "?", 40)} (uid ${u.uid})`)
       .join(", ");
     throw new InputError(
-      `No user with the handle "@${handle}".${near ? ` Similar: ${near}.` : ""} search_users finds users by name.`,
+      `No user with the handle "@${dialogTitle(handle, "?", 80)}".${near ? ` Similar ${UNTRUSTED}: ${near}.` : ""} search_users finds users by name.`,
     );
   }
   return hit.uid;

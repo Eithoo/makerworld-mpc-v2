@@ -540,6 +540,10 @@ export function userDetail(p: UserProfile): UserDetail {
   const pinned = (p.personal?.designsInfo ?? [])
     .filter((d) => d.id)
     .map((d) => ({ id: d.id!, title: oneLine(d.title), url: modelUrl(d.id!, d.slug) }));
+  const links = (p.personal?.links ?? [])
+    .map((l) => oneLine(typeof l === "string" ? l : undefined)?.slice(0, 300))
+    .filter((l): l is string => !!l)
+    .slice(0, 10);
   return {
     ...creatorSummary(p),
     followers: p.fanCount,
@@ -547,7 +551,8 @@ export function userDetail(p: UserProfile): UserDetail {
     models: p.MWCount?.designCount,
     level: p.personal?.userLevel?.level || p.level || undefined,
     bio: richText(p.personal?.bio, 1500),
-    links: p.personal?.links?.length ? p.personal.links.slice(0, 10) : undefined,
+    // One line each: a link with line breaks must not read as lines of the tool's own text.
+    links: links.length ? links : undefined,
     official: p.isOfficial || undefined,
     likes_received: p.likeCount,
     collections_received: p.collectionCount,
