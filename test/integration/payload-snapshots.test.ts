@@ -46,7 +46,7 @@ const CORPUS: [name: string, tool: string, args: Args][] = [
   ["update collection", "manage_collection", { action: "update", collection_id: 501, title: "Shop" }],
   ["delete collection", "manage_collection", { action: "delete", collection_id: 501, user_confirmed: true }],
   ["comment", "post_comment", { model: 40146, text: "Great boat!", user_confirmed: true }],
-  ["reply", "post_comment", { model: 40146, text: "Thanks", reply_to: 55, user_confirmed: true }],
+  ["reply", "post_comment", { model: 40146, text: "Thanks", reply_to: 7002, user_confirmed: true }],
   [
     "rate a profile",
     "rate_print_profile",

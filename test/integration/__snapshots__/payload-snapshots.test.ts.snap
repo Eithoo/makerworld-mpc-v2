@@ -454,12 +454,16 @@ exports[`payload snapshots of the changing tools > reply 1`] = `
   },
   {
     "auth": "token",
+    "request": "GET /comment-service/commentandrating?designId=40146&limit=30&offset=0&sort=3&type=0",
+  },
+  {
+    "auth": "token",
     "body": {
       "atCommentId": 0,
       "content": "Thanks",
       "images": [],
     },
-    "request": "POST /comment-service/comment/55/reply",
+    "request": "POST /comment-service/comment/7002/reply",
   },
 ]
 `;

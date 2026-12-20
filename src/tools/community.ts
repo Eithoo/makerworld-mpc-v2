@@ -6,8 +6,8 @@
  */
 import * as z from "zod/v4";
 import type { MakerWorldClient } from "../mw/client.js";
-import { dialogTitle, modelUrl } from "../mw/mappers.js";
-import type { MyRating } from "../mw/types.js";
+import { dialogTitle, htmlToText, modelUrl } from "../mw/mappers.js";
+import type { CommentBody, MyRating } from "../mw/types.js";
 import { requireAccount } from "./account.js";
 import { toolInput } from "./input.js";
 import {
@@ -31,23 +31,65 @@ const quote = (s: string) =>
     .map((l) => `> ${l}`)
     .join("\n");
 
-/** The account's rating entry of a print profile: MakerWorld creates it when the profile was downloaded or printed. */
+/** Ratings of the account looked through for one entry (4 requests of 50). */
+const RATING_LOOKUP = 200;
+
+/**
+ * The account's rating entry of a print profile: MakerWorld creates it when the profile was
+ * downloaded or printed. `complete`: every entry of the account was looked at.
+ */
 async function findRating(
   c: MakerWorldClient,
   want: { ratingId?: number; profileId?: number },
   signal?: AbortSignal,
-): Promise<MyRating | undefined> {
+): Promise<{ rating?: MyRating; complete: boolean }> {
   const size = 50;
-  for (let offset = 0; offset < 200; offset += size) {
+  for (let offset = 0; offset < RATING_LOOKUP; offset += size) {
     const res = await c.myRatings({ limit: size, offset }, signal);
     const hits = res.hits ?? [];
     const hit = hits.find((r) =>
       want.ratingId ? r.id === want.ratingId : (r.instanceId || r.instance?.id) === want.profileId,
     );
-    if (hit) return hit;
-    if (hits.length < size || (res.total !== undefined && offset + hits.length >= res.total)) break;
+    if (hit) return { rating: hit, complete: true };
+    if (hits.length < size || (res.total !== undefined && offset + hits.length >= res.total))
+      return { complete: true };
   }
-  return undefined;
+  return { complete: false };
+}
+
+const beyondLookup = `It is not among the first ${RATING_LOOKUP} rating entries of the account, which is as far as this tool looks`;
+
+/** Pages of a model's comments searched for the comment a reply goes to (30 each, the list's maximum). */
+const REPLY_LOOKUP_PAGES = 4;
+const REPLY_LOOKUP_SIZE = 30;
+
+/**
+ * Looks for comment `commentId` among the model's comments and ratings (and their first replies).
+ * The reply call takes only the comment id, so this is what ties a reply to the model the user is
+ * asked about. `complete`: every comment of the model was looked at.
+ */
+async function findComment(
+  c: MakerWorldClient,
+  designId: number,
+  commentId: number,
+  signal?: AbortSignal,
+): Promise<{ hit?: CommentBody; complete: boolean }> {
+  for (let page = 0; page < REPLY_LOOKUP_PAGES; page++) {
+    const offset = page * REPLY_LOOKUP_SIZE;
+    const res = await c.comments(designId, { limit: REPLY_LOOKUP_SIZE, offset }, signal);
+    const hits = res.hits ?? [];
+    for (const h of hits) {
+      const body = h.ratingItem ?? h.comment;
+      if (!body) continue;
+      if (body.id === commentId) return { hit: body, complete: true };
+      const reply = (body.instRatingReply ?? body.commentReply ?? []).find((r) => r.id === commentId);
+      if (reply) return { hit: { ...reply }, complete: true };
+    }
+    const seen = offset + hits.length;
+    if (hits.length < REPLY_LOOKUP_SIZE || (res.total !== undefined && seen >= res.total))
+      return { complete: true };
+  }
+  return { complete: false };
 }
 
 export function registerCommunityTools(env: ToolEnv) {
@@ -88,9 +130,23 @@ export function registerCommunityTools(env: ToolEnv) {
       const id = parseModelId(a.model);
       const design = await c.design(id, signal);
       const title = dialogTitle(design.title, `model ${id}`);
+      const where = `"${title}" (${modelUrl(id, design.slug)})`;
+      let question = `Post this public comment on ${where}?`;
+      if (a.reply_to) {
+        const found = await findComment(c, id, a.reply_to, signal);
+        if (!found.hit && found.complete)
+          throw new InputError(
+            `Comment ${a.reply_to} is not a comment on "${title}". list_comments shows the comment ids of a model; pass the model the comment belongs to.`,
+          );
+        const author = (found.hit?.user ?? found.hit?.creator)?.name;
+        const excerpt = dialogTitle(htmlToText(found.hit?.content ?? "", 400), "", 120);
+        question = found.hit
+          ? `Post this public reply on ${where} to comment ${a.reply_to}${author ? ` by ${dialogTitle(author, "", 40)}` : ""}${excerpt ? ` ("${excerpt}")` : ""}?`
+          : `Post this public reply to comment ${a.reply_to}? The ${REPLY_LOOKUP_PAGES * REPLY_LOOKUP_SIZE} comments of ${where} that were checked do not include it: the reply appears under whichever model comment ${a.reply_to} belongs to.`;
+      }
       const stop = confirm(
         ctx,
-        `Post this public ${a.reply_to ? `reply to comment ${a.reply_to}` : "comment"} on "${title}" (${modelUrl(id, design.slug)})?\n\n${quote(a.text)}`,
+        `${question}\n\n${quote(a.text)}`,
         "The comment was not posted.",
         a.user_confirmed,
       );
@@ -143,12 +199,15 @@ export function registerCommunityTools(env: ToolEnv) {
       const c = requireAccount(env.client());
       const signal = ctx.mcpReq.signal;
       if (!a.rating_id && !a.profile_id) throw new InputError("Pass rating_id or profile_id.");
-      const rating = await findRating(c, { ratingId: a.rating_id, profileId: a.profile_id }, signal);
+      const found = await findRating(c, { ratingId: a.rating_id, profileId: a.profile_id }, signal);
+      const rating = found.rating;
       if (!rating?.id)
         throw new InputError(
-          a.rating_id
-            ? `The account has no rating ${a.rating_id}. list_my_library (kind: ratings) lists them.`
-            : `MakerWorld offers the account no rating for print profile ${a.profile_id}. A profile can be rated after it was downloaded or printed with this account; list_my_library (kind: ratings) lists the ones that can.`,
+          !found.complete
+            ? `${a.rating_id ? `Rating ${a.rating_id}` : `The rating for print profile ${a.profile_id}`} could not be found. ${beyondLookup}. Change it on makerworld.com.`
+            : a.rating_id
+              ? `The account has no rating ${a.rating_id}. list_my_library (kind: ratings) lists them.`
+              : `MakerWorld offers the account no rating for print profile ${a.profile_id}. A profile can be rated after it was downloaded or printed with this account; list_my_library (kind: ratings) lists the ones that can.`,
         );
       if (rating.userCanRating === false)
         throw new InputError(
@@ -213,10 +272,17 @@ export function registerCommunityTools(env: ToolEnv) {
         throw new InputError("Pass exactly one of comment_id and rating_id.");
       const what = a.comment_id ? `comment ${a.comment_id}` : `rating ${a.rating_id}`;
       // For a rating, show what the user is about to take back (comments have no lookup by id).
-      const rating = a.rating_id ? await findRating(c, { ratingId: a.rating_id }, signal) : undefined;
+      const found = a.rating_id ? await findRating(c, { ratingId: a.rating_id }, signal) : undefined;
+      if (found?.complete && !found.rating)
+        throw new InputError(
+          `The account has no rating ${a.rating_id}. list_my_library (kind: ratings) lists them.`,
+        );
+      const rating = found?.rating;
       const shown = rating?.score
         ? `\n\n${"★".repeat(rating.score)}${"☆".repeat(Math.max(0, 5 - rating.score))} for print profile ${rating.instance?.title ? `"${dialogTitle(rating.instance.title, "")}" ` : ""}of "${dialogTitle(rating.design?.title, `model ${rating.designId ?? "?"}`)}"${rating.content ? `\n${quote(rating.content)}` : ""}`
-        : "";
+        : found && !found.rating
+          ? `\n\nWhat it rates cannot be shown: ${beyondLookup.charAt(0).toLowerCase()}${beyondLookup.slice(1)}.`
+          : "";
       const stop = confirm(
         ctx,
         `Delete the account's ${what} on MakerWorld? This cannot be undone.${a.rating_id ? " MakerWorld then offers no new rating for that print profile." : ""}${shown}`,

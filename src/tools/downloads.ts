@@ -14,7 +14,7 @@ import { pipeline } from "node:stream/promises";
 import * as z from "zod/v4";
 import { suggest } from "../lib/text.js";
 import { type FetchLike, MakerWorldApiError } from "../mw/client.js";
-import { defaultProfile, fileSize, isHttpsOn, modelUrl, walkFiles } from "../mw/mappers.js";
+import { defaultProfile, dialogTitle, fileSize, isHttpsOn, modelUrl, walkFiles } from "../mw/mappers.js";
 import type { ModelFile } from "../mw/types.js";
 import { requireAccount } from "./account.js";
 import { toolInput } from "./input.js";
@@ -27,6 +27,7 @@ import {
   safe,
   type ToolEnv,
   text,
+  UNTRUSTED,
 } from "./util.js";
 
 /** Hosts MakerWorld serves files from. */
@@ -270,7 +271,8 @@ export function registerDownloadTools(env: ToolEnv) {
       const signal = ctx.mcpReq.signal;
       const id = parseModelId(a.model);
       const design = await c.design(id, signal);
-      const title = design.title?.trim() || `model ${id}`;
+      // Shortened to one line: the title is user content and appears in this tool's own sentences.
+      const title = dialogTitle(design.title, `model ${id}`);
 
       let info: { name?: string; url?: string };
       let fallbackName: string;
@@ -313,7 +315,7 @@ export function registerDownloadTools(env: ToolEnv) {
           );
         info = await c.profileDownload(profileId, signal);
         fallbackName = `${id}-profile-${profileId}.3mf`;
-        what = `print profile ${profileId}${instance?.title ? ` "${instance.title}"` : ""}`;
+        what = `print profile ${profileId}${instance?.title ? ` "${dialogTitle(instance.title, "")}"` : ""}`;
       }
       if (!info.url)
         throw new MakerWorldApiError(
@@ -341,7 +343,7 @@ export function registerDownloadTools(env: ToolEnv) {
       const license = design.license || undefined;
       return text(
         [
-          `Downloaded ${what} of "${title}" (${fileSize(saved.bytes) ?? "0 B"}).`,
+          `Downloaded ${what} of "${title}" (${fileSize(saved.bytes) ?? "0 B"}). Names in quotes ${UNTRUSTED}.`,
           bullet([
             `File: ${saved.path}`,
             `Model: ${modelUrl(id, design.slug)}`,
@@ -353,7 +355,7 @@ export function registerDownloadTools(env: ToolEnv) {
             path: saved.path,
             bytes: saved.bytes,
             model_id: id,
-            title,
+            title: design.title?.trim() || title,
             license,
             url: modelUrl(id, design.slug),
           },

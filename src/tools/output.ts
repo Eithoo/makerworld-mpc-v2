@@ -24,7 +24,7 @@ const creator = z
 
 /** `modelSummary` (src/mw/mappers.ts). */
 export const modelShape = z.object({
-  id: z.number(),
+  id: z.number().nullish(),
   title: text,
   url: text,
   kind: text,
@@ -42,7 +42,7 @@ export const modelShape = z.object({
 });
 
 const profileShape = z.object({
-  profile_id: z.number(),
+  profile_id: z.number().nullish(),
   title: text,
   printer: text,
   print_time: text,

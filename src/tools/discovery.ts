@@ -456,7 +456,7 @@ export function registerDiscoveryTools(env: ToolEnv) {
           contest.theme ? `Theme ${UNTRUSTED}:\n${contest.theme}` : "",
           contest.rules ? `Rules:\n${contest.rules}` : "",
           contest.judging ? `Judging:\n${contest.judging}` : "",
-          models.length ? `Awarded models (${n(models.length)}):\n${modelList(models)}` : "",
+          models.length ? `Awarded models (${n(models.length)}) ${UNTRUSTED}:\n${modelList(models)}` : "",
         ]
           .filter(Boolean)
           .join("\n\n"),
