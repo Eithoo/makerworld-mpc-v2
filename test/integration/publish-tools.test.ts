@@ -1,7 +1,7 @@
 /** publish_model against the fake API: uploads, drafts, the photo rule, submitting and deleting. */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Draft } from "../../src/mw/types.js";
 import { TOKEN } from "../fixtures/account.js";
@@ -38,8 +38,9 @@ function file(name: string, body = "bytes"): string {
 
 const api = (route: Route) => fakeApi([...accountRoutes, route, ...publicRoutes]);
 
+// The test files live in `dir`, which is the download folder and so, by default, the upload folder.
 async function start(a: FakeApi, opts: ConnectOptions = {}) {
-  session = await connect(a, { token: TOKEN, ...opts });
+  session = await connect(a, { token: TOKEN, ...opts, env: { MW_DOWNLOAD_DIR: dir, ...opts.env } });
   return session;
 }
 const writes = (a: FakeApi) =>
@@ -215,6 +216,34 @@ describe("publish_model: drafts", () => {
     const ok = await s.call("publish_model", { action: "create_draft", files: [inside] });
     expect(ok.isError, ok.text).toBeFalsy();
     expect(state.uploads).toHaveLength(1);
+  });
+
+  it("uploads only from the download folder when MW_UPLOAD_DIR is not set; / allows any folder", async () => {
+    const downloads = join(dir, "downloads");
+    mkdirSync(downloads);
+    const inside = join(downloads, "inside.stl");
+    writeFileSync(inside, "bytes");
+    const outside = file("holiday.jpg");
+    const { state, route } = draftRoutes();
+    const a = api(route);
+    let s = await start(a, { env: { MW_DOWNLOAD_DIR: downloads } });
+    const refused = await s.call("publish_model", {
+      action: "create_draft",
+      files: [inside],
+      photos: [outside],
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain(`outside the folders this server may upload from: ${downloads}`);
+    expect(refused.text).toContain("default: the download folder");
+    expect(a.calls).toHaveLength(0);
+    const ok = await s.call("publish_model", { action: "create_draft", files: [inside] });
+    expect(ok.isError, ok.text).toBeFalsy();
+    await s.close();
+
+    s = await start(api(route), { env: { MW_DOWNLOAD_DIR: downloads, MW_UPLOAD_DIR: parse(dir).root } });
+    const anywhere = await s.call("publish_model", { action: "create_draft", files: [file("any.stl")] });
+    expect(anywhere.isError, anywhere.text).toBeFalsy();
+    expect(state.uploads).toHaveLength(2);
   });
 
   it("refuses upload addresses outside Bambu Lab's and S3's hosts", async () => {

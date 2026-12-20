@@ -84,16 +84,16 @@ async function localFile(
   raw: string,
   kind: Kind,
   what: string,
-  uploadDirs: readonly string[] | undefined,
+  uploadDirs: readonly string[],
 ): Promise<LocalFile> {
   const path = expandHome(raw) ?? "";
   if (!isAbsolute(path))
     throw new InputError(`${what} "${raw}" is not an absolute path. Pass the full path of the file.`);
   const info = await stat(path).catch(() => undefined);
   if (!info?.isFile()) throw new InputError(`${what} "${raw}" is not a file on this computer.`);
-  if (uploadDirs && !(await insideDirs(path, uploadDirs)))
+  if (!(await insideDirs(path, uploadDirs)))
     throw new InputError(
-      `${what} "${raw}" is outside the folders this server may upload from (MW_UPLOAD_DIR: ${uploadDirs.join(", ")}). Ask the user to move the file there or to change MW_UPLOAD_DIR.`,
+      `${what} "${raw}" is outside the folders this server may upload from: ${uploadDirs.join(", ")} (MW_UPLOAD_DIR; default: the download folder). Ask the user to move the file there or to change MW_UPLOAD_DIR.`,
     );
   const name = basename(path);
   const ext = extname(name).slice(1).toLowerCase();
@@ -330,7 +330,7 @@ export function registerPublishTools(env: ToolEnv) {
     {
       title: "Publish model",
       description:
-        "MakerWorld: upload a model of the signed-in account. create_draft makes a private draft from local files (absolute paths) and details; update_draft (draft_id) changes details and adds files; submit (draft_id) hands a complete draft to MakerWorld's review, after which the model is public (asks the user); delete_draft deletes a draft (asks the user). Publishing needs at least 3 photos: real photos of a printed copy taken by the user. Renders, screenshots and generated images go to renders, never to photos; MakerWorld removes models that pass them off as photos and can suspend the account.",
+        "MakerWorld: upload a model of the signed-in account. create_draft makes a private draft from local files (absolute paths inside the upload folder, by default the download folder) and details; update_draft (draft_id) changes details and adds files; submit (draft_id) hands a complete draft to MakerWorld's review, after which the model is public (asks the user); delete_draft deletes a draft (asks the user). Publishing needs at least 3 photos: real photos of a printed copy taken by the user. Renders, screenshots and generated images go to renders, never to photos; MakerWorld removes models that pass them off as photos and can suspend the account.",
       inputSchema: toolInput(
         z.object({
           action: z.enum(["create_draft", "update_draft", "submit", "delete_draft"]),

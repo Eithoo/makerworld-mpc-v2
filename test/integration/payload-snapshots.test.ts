@@ -106,7 +106,8 @@ describe("payload snapshots of the changing tools", () => {
       const { route } = draftRoutes(fx.completeDraft);
       const api = fakeApi([route, ...accountRoutes, writeRoutes, ...publicRoutes]);
       const since = Date.now() - 1000;
-      const s = await connect(api, { token: TOKEN });
+      // The test files are in `dir`: the download folder, and so the upload folder.
+      const s = await connect(api, { token: TOKEN, env: { MW_DOWNLOAD_DIR: dir } });
       try {
         const res = await s.call(tool, typeof args === "function" ? args() : args);
         expect(res.isError, res.text).toBeFalsy();

@@ -75,7 +75,7 @@ export const USER_CONFIG: Record<string, UserConfigField> = {
     type: "directory",
     title: "Upload folder (optional)",
     description:
-      "publish_model uploads model files and pictures from this folder only. Leave empty to allow files anywhere on this computer.",
+      "publish_model uploads model files and pictures from this folder only. Leave empty to use the download folder.",
     default: "",
   },
   MW_MCP_INSTRUCTIONS: {

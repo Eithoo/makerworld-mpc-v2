@@ -55,7 +55,7 @@ describe("MCPB manifest", () => {
     expect(config.requireElicitation).toBe(false);
     expect(config.requestTimeoutMs).toBe(30000);
     expect(config.downloadDir).toBe(join(homedir(), "Downloads", "makerworld"));
-    expect(config.uploadDirs).toBeUndefined();
+    expect(config.uploadDirs).toEqual([config.downloadDir]);
   });
 
   it("passes the user's settings through", () => {
@@ -78,7 +78,12 @@ describe("MCPB manifest", () => {
   it("MW_UPLOAD_DIR takes several folders, separated like PATH", () => {
     const dirs = loadConfig({ MW_UPLOAD_DIR: ["~/a", "/tmp/b", " "].join(delimiter) }).uploadDirs;
     expect(dirs).toEqual([join(homedir(), "a"), resolve("/tmp/b")]);
-    expect(loadConfig({ MW_UPLOAD_DIR: "$".concat("{user_config.upload_dir}") }).uploadDirs).toBeUndefined();
+    // Unset or left unreplaced by the host: the download folder.
+    const unset = loadConfig({
+      MW_UPLOAD_DIR: "$".concat("{user_config.upload_dir}"),
+      MW_DOWNLOAD_DIR: "/tmp/dl",
+    });
+    expect(unset.uploadDirs).toEqual([resolve("/tmp/dl")]);
   });
 
   it("a setting the host left unreplaced is no token", () => {
