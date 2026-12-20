@@ -99,9 +99,7 @@ const confirmSchema = z.object({
 });
 
 export type ConfirmOutcome =
-  | { status: "confirmed" }
-  | { status: "declined" }
-  | { status: "ask"; result: InputRequiredResult };
+  { status: "confirmed" } | { status: "declined" } | { status: "ask"; result: InputRequiredResult };
 
 /**
  * Ask the human to confirm a consequential action.
