@@ -1,6 +1,8 @@
 # Changelog — MakerWorld MCP V2
 
-## Unreleased
+## 1.2.0 — 2026-12-20
+
+`publish_model` uploads only from the download folder unless `MW_UPLOAD_DIR` names other folders. Replies and confirmations check what they are about, and more text written by MakerWorld users is marked as such.
 
 ### Uploads only from the download folder by default
 
@@ -27,6 +29,7 @@
 ### Project
 
 - CI no longer tests on macOS. GitHub's macOS runners were often not available; on `main`, where runs wait for each other, a macOS job waiting for a runner held up every later run. Linux and Windows on Node 22 and 24 stay required.
+- `@modelcontextprotocol/server` 2.5.0.
 
 ## 1.1.1 — 2026-12-03
 

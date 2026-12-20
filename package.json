@@ -1,6 +1,6 @@
 {
   "name": "makerworld-mcp",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "MakerWorld MCP V2: unofficial MCP server for makerworld.com — search and inspect 3D models, print profiles, creators, collections and contests; with a Bambu Lab account also downloads, your library, comments and ratings.",
   "type": "module",
   "license": "MIT",
