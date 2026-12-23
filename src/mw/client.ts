@@ -30,6 +30,8 @@ import type {
   DownloadInfo,
   Draft,
   DraftExtInfo,
+  GenerateModelIdRequest,
+  GenerateModelIdResponse,
   HistoryHit,
   HomepageNav,
   Instance,
@@ -41,7 +43,13 @@ import type {
   PostHit,
   ProcessStatus,
   ProcessTask,
+  ProfileFileResponse,
+  QuerySliceRequest,
+  QuerySliceResponse,
   SearchConfig,
+  SlicerCompatibilityResponse,
+  StartSliceRequest,
+  StartSliceResponse,
   UploadUrls,
   UserHit,
   UserProfile,
@@ -1021,5 +1029,97 @@ export class MakerWorldClient {
   async withdrawDraft(id: number, signal?: AbortSignal, designId?: number) {
     await this.mine(`/design-service/my/draft/${id}/withdraw`, { method: "POST", body: {}, signal });
     if (designId) this.forget(`/design-service/design/${designId}`);
+  }
+
+  // ---------------------------------------------------------------- account: print profiles
+  slicerCompatibility(devSettingName: string, signal?: AbortSignal) {
+    return this.mine<SlicerCompatibilityResponse>("/iot-service/api/slicer/device/compatibility", {
+      query: { dev_setting_name: devSettingName },
+      signal,
+      cache: "long",
+    });
+  }
+  generateModelId(req: GenerateModelIdRequest, signal?: AbortSignal) {
+    return this.mine<GenerateModelIdResponse>("/design-service/generate/design/modelid", {
+      method: "POST",
+      body: req,
+      signal,
+    });
+  }
+  async createV3Draft(
+    req: { draftType: V3DraftType; originDesignId?: number; modelId: string; draftExtInfo: DraftExtInfo },
+    signal?: AbortSignal,
+  ) {
+    const res = await this.mine<CreatedDraft>("/design-service/create/design/v3/draft", {
+      method: "POST",
+      body: req,
+      signal,
+    });
+    if (req.originDesignId) this.forget(`/design-service/design/${req.originDesignId}`);
+    return res;
+  }
+  startModelSlice(req: StartSliceRequest, signal?: AbortSignal) {
+    return this.mine<StartSliceResponse>("/design-service/batch/my/model/slice", {
+      method: "POST",
+      body: req,
+      signal,
+    });
+  }
+  queryModelSlice(req: QuerySliceRequest, signal?: AbortSignal) {
+    return this.mine<QuerySliceResponse>("/design-service/batch/my/model/query", {
+      method: "POST",
+      body: req,
+      signal,
+    });
+  }
+  async deletePrintProfile(instanceId: number, signal?: AbortSignal, designId?: number) {
+    await this.mine(`/design-service/my/instance/${instanceId}`, {
+      method: "DELETE",
+      body: { id: instanceId },
+      signal,
+    });
+    if (designId) this.forget(`/design-service/design/${designId}`);
+  }
+  async removeThirdPartyProfile(instanceId: number, signal?: AbortSignal, designId?: number) {
+    await this.mine(`/design-service/my/instance/${instanceId}/offlineByAuthor`, {
+      method: "PUT",
+      body: {},
+      signal,
+    });
+    if (designId) this.forget(`/design-service/design/${designId}`);
+  }
+  async setPrintProfileOnline(instanceId: number, online: boolean, signal?: AbortSignal, designId?: number) {
+    await this.mine(`/design-service/my/instance/${instanceId}/${online ? "online" : "offline"}`, {
+      method: "PUT",
+      body: { id: instanceId },
+      signal,
+    });
+    if (designId) this.forget(`/design-service/design/${designId}`);
+  }
+  async setPrintProfileAuthorsChoice(
+    instanceId: number,
+    recommended: boolean,
+    signal?: AbortSignal,
+    designId?: number,
+  ) {
+    await this.mine(`/design-service/my/instance/${instanceId}/setting`, {
+      method: "PUT",
+      body: { authorsChoice: recommended ? 1 : -1 },
+      signal,
+    });
+    if (designId) this.forget(`/design-service/design/${designId}`);
+  }
+  async reorderPrintProfiles(designId: number, instanceIds: number[], signal?: AbortSignal) {
+    await this.mine(`/design-service/design/${designId}/instancesOrder`, {
+      method: "PUT",
+      body: { instanceIds },
+      signal,
+    });
+    this.forget(`/design-service/design/${designId}`);
+  }
+  myProfileFile(instanceId: number, signal?: AbortSignal) {
+    return this.mine<ProfileFileResponse>(`/design-service/my/instance/${instanceId}/profilefile`, {
+      signal,
+    });
   }
 }

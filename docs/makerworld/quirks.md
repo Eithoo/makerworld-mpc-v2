@@ -91,3 +91,19 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 - **Server handling:** Published-model file edits read `draftExtInfo.modelAssets.originModelFiles` from `GET /design-service/my/draft/detail/{id}` instead (`src/tools/publish.ts`).
 - **Reported:** no
 - **Sources:** `src/tools/publish.ts`
+
+### QUIRK-012 Cloud slice output can have blank plate names and un-uploaded `f3mf` / auxiliary entries
+
+- **Area:** profiles · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Observed:** `POST /design-service/batch/my/model/query` returns a JSON `sliceResult.profile` whose `plates[i].name` may be `""`, whose `f3mf` object may omit `url`, whose `plates[i]` uses float `weight`, snake_case `used_m`/`used_g`, and omits required arrays/flags (`skipped_objects`, `warning`, `label_object_enabled`), whose `filament_is_mixed` is `["0"]` for unmixed prints, and whose `auxiliary_*` lists may include `{ name, dir, bucket }` objects with no `url`. Passing raw slice output through unchanged to `POST /design-service/update/design/v3/draft` causes HTTP 400 (`is not set` or `type mismatch for field ...skipped_objects`).
+- **Server handling:** `manage_print_profile` projects `modelInfo.plates` onto MakerWorld's expected schema (`Plate N` fallback, integer `weight`/`prediction`, camelCase `usedM`/`usedG`, default `skipped_objects: []`, `warning: []`, `label_object_enabled: false`), fills missing `modelInfo.f3mf.url` from the uploaded `.3mf` CDN URL, checks `filament_is_mixed` for non-`"0"` entries, and filters `auxiliary*` entries to items with a truthy `url` before saving (`src/tools/profiles.ts`).
+- **Reported:** n/a
+- **Sources:** `src/tools/profiles.ts`
+
+### QUIRK-013 Own-model print profiles always route through `editDesign`
+
+- **Area:** profiles · **Status:** open · **Evidence:** live, bundle · **Last verified:** 2026-12-23 (unreleased)
+- **Observed:** Calling `POST /design-service/edit/my/design/draft` with `draftType: "editInstance"` on a model owned by the caller still opens an `editDesign` draft containing all model fields and instances. Separate `newInstance` / `editInstance` drafts are only for print profiles added to another creator's model.
+- **Server handling:** `manage_print_profile` compares `design.designCreator.uid` against `myProfile().uid` and routes owned models through `editDesign` while using `newInstance` / `editInstance` only for third-party models (`src/tools/profiles.ts`).
+- **Reported:** n/a
+- **Sources:** `src/tools/profiles.ts`

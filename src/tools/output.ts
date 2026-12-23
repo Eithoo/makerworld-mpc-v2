@@ -115,6 +115,17 @@ export const OUTPUT_SHAPES = {
     submitted: z.boolean().nullish(),
     message,
   },
+  manage_print_profile: {
+    action: text,
+    design_id: count,
+    profile_id: count,
+    draft_id: count,
+    title: text,
+    url: text,
+    submitted: z.boolean().nullish(),
+    profiles: z.array(anyObject).nullish(),
+    message,
+  },
   download_model: {
     path: text.describe("Absolute path of the downloaded file."),
     bytes: count,

@@ -247,6 +247,99 @@ export function v3DraftRoutes(seed: Record<string, unknown> = fx.v3DraftInfo) {
   return { state, route };
 }
 
+/**
+ * Stateful fake for `manage_print_profile`: IoT compatibility, cloud slice queue, newInstance/editInstance
+ * drafts, own-model design ownership (`OWN_DESIGN_ID`), and direct profile endpoints.
+ */
+export function profileRoutes(opts: { sliceQueryResponses?: unknown[]; sliceStart?: unknown } = {}) {
+  const state = {
+    v3NewInstance: undefined as Record<string, unknown> | undefined,
+    v3EditInstance: structuredClone(fx.thirdPartyInstanceDraftInfo) as Record<string, unknown>,
+    sliceQueries: 0,
+  };
+  const route: Route = ({ method, path, body }) => {
+    if (method === "GET" && path === `/design-service/design/${fx.OWN_DESIGN_ID}`) {
+      return json({ ...data.design, id: fx.OWN_DESIGN_ID, designCreator: account.myProfile });
+    }
+    if (method === "GET" && path === "/iot-service/api/slicer/device/compatibility") {
+      return json(fx.slicerCompat);
+    }
+    if (method === "POST" && path === "/design-service/generate/design/modelid") {
+      return json({ modelId: fx.GENERATED_MODEL_ID });
+    }
+    if (method === "POST" && path === "/design-service/create/design/v3/draft") {
+      state.v3NewInstance = JSON.parse(body) as Record<string, unknown>;
+      return json({ id: fx.NEW_INSTANCE_DRAFT_ID });
+    }
+    if (method === "POST" && path === "/design-service/batch/my/model/slice") {
+      return json(opts.sliceStart ?? { errCode: 0 });
+    }
+    if (method === "POST" && path === "/design-service/batch/my/model/query") {
+      const parsed = JSON.parse(body) as {
+        modelId?: string;
+        requestList?: { bizType?: string; bizKey?: string }[];
+      };
+      const bizKey = parsed.requestList?.[0]?.bizKey ?? "k";
+      const custom = opts.sliceQueryResponses?.[state.sliceQueries];
+      state.sliceQueries++;
+      if (custom) {
+        if (typeof custom === "function")
+          return json((custom as (k: string, m?: string) => unknown)(bizKey, parsed.modelId));
+        return json(custom);
+      }
+      return json({
+        errCode: 0,
+        modelSliceEntityList: [
+          { bizKey, status: "success", profileId: 777001, sliceResult: fx.sliceResultJson },
+        ],
+      });
+    }
+    if (method === "POST" && path === "/design-service/edit/my/design/draft") {
+      const parsed = JSON.parse(body) as { draftType?: string };
+      if (parsed.draftType === "editInstance") return json({ id: Number(state.v3EditInstance.draftId) });
+      return undefined;
+    }
+    if (
+      method === "GET" &&
+      path === `/design-service/my/draft/detail/${Number(state.v3EditInstance.draftId)}`
+    ) {
+      return json({ draftInfo: state.v3EditInstance });
+    }
+    if (method === "POST" && path === "/design-service/update/design/v3/draft") {
+      const parsed = JSON.parse(body) as { draftId: number; draftExtInfo: Record<string, unknown> };
+      if (parsed.draftId === Number(state.v3EditInstance.draftId)) {
+        state.v3EditInstance = { ...state.v3EditInstance, draftExtInfo: parsed.draftExtInfo };
+        return json({ id: parsed.draftId });
+      }
+      return undefined;
+    }
+    if (method === "POST" && path === `/design-service/my/draft/${fx.NEW_INSTANCE_DRAFT_ID}/submit`) {
+      return json({});
+    }
+    if (
+      method === "POST" &&
+      path === `/design-service/my/draft/${Number(state.v3EditInstance.draftId)}/submit`
+    ) {
+      return json({});
+    }
+    if (method === "DELETE" && /^\/design-service\/my\/instance\/\d+$/.test(path)) {
+      return new Response("", { status: 200 });
+    }
+    if (
+      method === "PUT" &&
+      (/^\/design-service\/my\/instance\/\d+\/(offline|online|offlineByAuthor|setting)$/.test(path) ||
+        /^\/design-service\/design\/\d+\/instancesOrder$/.test(path))
+    ) {
+      return new Response("", { status: 200 });
+    }
+    if (method === "GET" && /^\/design-service\/my\/instance\/\d+\/profilefile$/.test(path)) {
+      return json({ f3mf: { name: "benchy.3mf", url: SIGNED_URL } });
+    }
+    return undefined;
+  };
+  return { state, route };
+}
+
 /** Answer of a fake client to a confirmation dialog (`elicitation/create`). */
 export type Elicit = (message: string) => {
   action: "accept" | "decline" | "cancel";
