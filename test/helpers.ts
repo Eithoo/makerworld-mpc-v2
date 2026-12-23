@@ -154,14 +154,12 @@ export interface Upload {
   auth: string | null;
 }
 
-/** The draft service and the file server, with a draft that starts as `start`. */
-export function draftRoutes(start: Record<string, unknown> = fx.draft) {
-  const state = { draft: structuredClone(start) as Record<string, unknown>, uploads: [] as Upload[] };
-  const route: Route = ({ method, path, body, headers, query }) => {
+function uploadRoute(uploads: Upload[]): Route {
+  return ({ method, path, body, headers, query }) => {
     if (method === "POST" && path === "/design-user-service/my/upload")
       return json(fx.uploadUrls(JSON.parse(body).fileNames));
     if (method === "PUT" && path.startsWith("/makerworld/model/")) {
-      state.uploads.push({
+      uploads.push({
         url: path,
         contentType: headers.get("content-type"),
         disposition: headers.get("content-disposition"),
@@ -173,6 +171,18 @@ export function draftRoutes(start: Record<string, unknown> = fx.draft) {
       return method === "POST"
         ? json({ taskId: "task-1" })
         : json({ resultList: [{ status: query.get("taskId") ? "SUCCESS" : "" }] });
+    return undefined;
+  };
+}
+
+/** The draft service and the file server, with a draft that starts as `start`. */
+export function draftRoutes(start: Record<string, unknown> = fx.draft) {
+  const state = { draft: structuredClone(start) as Record<string, unknown>, uploads: [] as Upload[] };
+  const uploads = uploadRoute(state.uploads);
+  const route: Route = (req) => {
+    const up = uploads(req);
+    if (up) return up;
+    const { method, path, body } = req;
     if (method === "POST" && path === "/design-service/my/draft") {
       state.draft = { ...JSON.parse(body), id: fx.DRAFT_ID };
       return json({ id: fx.DRAFT_ID });
@@ -184,6 +194,54 @@ export function draftRoutes(start: Record<string, unknown> = fx.draft) {
     }
     if (method === "POST" && path === `/design-service/my/draft/${fx.DRAFT_ID}/submit`)
       return new Response("", { status: 200 });
+    return undefined;
+  };
+  return { state, route };
+}
+
+/**
+ * Stateful MakerWorld v3 edit-draft fake: opening `editDesign`, inspecting `draft/detail/{id}`,
+ * saving `update/design/v3/draft`, submitting, withdrawing and deleting, plus file uploads.
+ */
+export function v3DraftRoutes(seed: Record<string, unknown> = fx.v3DraftInfo) {
+  const state = { v3: structuredClone(seed) as Record<string, unknown>, uploads: [] as Upload[] };
+  const uploads = uploadRoute(state.uploads);
+  const draftId = Number(state.v3.draftId ?? fx.V3_DRAFT_ID);
+  const route: Route = (req) => {
+    const up = uploads(req);
+    if (up) return up;
+    const { method, path, body } = req;
+    if (method === "GET" && path === "/design-service/my/design/draft/v3/count") {
+      return json({
+        countList: [
+          { status: "Editing", count: 1 },
+          { status: "Booking", count: 0 },
+          { status: "Reviewing", count: 0 },
+          { status: "Fail", count: 0 },
+        ],
+        editDraftId: draftId,
+      });
+    }
+    if (method === "POST" && path === "/design-service/edit/my/design/draft") {
+      return json({ id: draftId });
+    }
+    if (method === "GET" && path === `/design-service/my/draft/detail/${draftId}`) {
+      return json({ draftInfo: state.v3 });
+    }
+    if (method === "POST" && path === "/design-service/update/design/v3/draft") {
+      const parsed = JSON.parse(body) as { draftId: number; draftExtInfo: Record<string, unknown> };
+      state.v3 = { ...state.v3, draftExtInfo: parsed.draftExtInfo };
+      return json({ id: draftId });
+    }
+    if (method === "POST" && path === `/design-service/my/draft/${draftId}/submit`) {
+      return json({});
+    }
+    if (method === "POST" && path === `/design-service/my/draft/${draftId}/withdraw`) {
+      return new Response("", { status: 200 });
+    }
+    if (method === "DELETE" && path === `/design-service/my/draft/${draftId}`) {
+      return new Response("", { status: 200 });
+    }
     return undefined;
   };
   return { state, route };

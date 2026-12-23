@@ -103,6 +103,7 @@ export const OUTPUT_SHAPES = {
   publish_model: {
     action: text,
     draft_id: count,
+    design_id: count,
     url: text.describe("The draft's edit page on makerworld.com."),
     title: text,
     model_files: z.array(z.string()).nullish(),

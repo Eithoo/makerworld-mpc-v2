@@ -294,7 +294,7 @@ Never commit a config that contains the token.
 
 | | Tool | What it does |
 |:-:|---|---|
-| ⚠️ | `publish_model` 🔑 | Upload a model of the signed-in account. |
+| ⚠️ | `publish_model` 🔑 | Upload a new model or edit an already-published model of the signed-in account. |
 
 </details>
 <!-- END AUTOMATED TOOLS -->

@@ -12,6 +12,7 @@ import {
   servedUrl,
   Throttle,
 } from "../../src/mw/client.js";
+import { TOKEN } from "../fixtures/account.js";
 import { challenge, fakeApi, json } from "../helpers.js";
 
 function client(
@@ -448,5 +449,55 @@ describe("uploads", () => {
       ),
     ).toBe("https://makerworld.bblmw.com/makerworld/model/20261202/1/a.3mf");
     expect(servedUrl("https://b.s3.amazonaws.com/x.png?sig=1", "")).toBe("https://b.s3.amazonaws.com/x.png");
+  });
+
+  it("scrubs putFile network errors to error code only without leaking presigned query params", async () => {
+    const signedUrl =
+      "https://or-cloud-makerworld-prod.s3.us-west-2.amazonaws.com/makerworld/model/a.png?X-Amz-Signature=SECRET_SIG";
+    const netFail = fakeApi([
+      () => {
+        const err = new Error(`request to ${signedUrl} failed`);
+        (err as { cause?: unknown }).cause = { code: "ECONNRESET" };
+        throw err;
+      },
+    ]);
+    const e = await failure(
+      client(netFail, { token: TOKEN }).putFile(signedUrl, new Blob(["x"]), {
+        name: "a.png",
+        contentType: "image/png",
+      }),
+    );
+    expect(e.message).toContain("ECONNRESET");
+    expect(e.message).not.toContain("SECRET_SIG");
+    expect(e.message).not.toContain("X-Amz-Signature");
+  });
+});
+
+describe("v3 draft client methods", () => {
+  it("reads v3DraftCount, sends X-BBL-* headers, and unwraps draftDetail responses safely", async () => {
+    let seenClientName: string | null = null;
+    const api = fakeApi([
+      ({ path, query, headers }) => {
+        seenClientName = headers.get("x-bbl-client-name");
+        if (path === "/design-service/my/design/draft/v3/count")
+          return json({
+            countList: [{ status: "Reviewing", count: 1 }],
+            editDraftId: 0,
+            designId: query.get("designId"),
+          });
+        if (path === "/design-service/my/draft/detail/10")
+          return json({ draftInfo: { draftId: 10, modelId: "M1" } });
+        if (path === "/design-service/my/draft/detail/11") return json({ draftId: 11, modelId: "M2" });
+        if (path === "/design-service/my/draft/detail/12") return new Response(null, { status: 204 });
+        return undefined;
+      },
+    ]);
+    const c = client(api, { token: TOKEN });
+    const count = await c.v3DraftCount(40146, "editDesign");
+    expect(count.countList?.[0]).toEqual({ status: "Reviewing", count: 1 });
+    expect(seenClientName).toBe("MakerWorld");
+    await expect(c.draftDetail(10)).resolves.toMatchObject({ draftId: 10, modelId: "M1" });
+    await expect(c.draftDetail(11)).resolves.toMatchObject({ draftId: 11, modelId: "M2" });
+    await expect(c.draftDetail(12)).resolves.toEqual({});
   });
 });

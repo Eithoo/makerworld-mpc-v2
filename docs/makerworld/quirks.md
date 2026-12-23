@@ -59,3 +59,35 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 - **Server handling:** Missing picture lists count as empty, and saving sends the whole form with all lists (`src/tools/publish.ts`).
 - **Reported:** n/a
 - **Sources:** CHANGELOG 1.0.0
+
+### QUIRK-008 v3 draft details wrap the payload under `draftInfo`
+
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Observed:** `GET /design-service/my/draft/detail/{id}` returns `{ draftInfo: { draftId, designId, modelId, version: 3, draftExtInfo } }`, unlike v2 `GET /design-service/my/draft/{id}` which returns the draft fields at the top level.
+- **Server handling:** `draftDetail` unwraps `draftInfo` when present (`src/mw/client.ts`).
+- **Reported:** n/a
+- **Sources:** `test/fixtures/publish.ts`
+
+### QUIRK-009 Existing `realPictures` on published-model edit drafts use `isRealLifePhoto: 0`
+
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Observed:** When opening an `editDesign` draft on a published model, `draftExtInfo.modelBaseInfo.realPictures` items come back with `isRealLifePhoto: 0`, whereas newly uploaded photos send `1` and renders send `-1`.
+- **Server handling:** Untouched `realPictures` entries keep their existing flags so editing a published model does not misclassify them (`src/tools/publish.ts`).
+- **Reported:** n/a
+- **Sources:** `test/fixtures/publish.ts`
+
+### QUIRK-010 Submitting a published-model edit enters moderation (`Reviewing`)
+
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Observed:** Submitting an `editDesign` draft via `POST /design-service/my/draft/{id}/submit` returns HTTP 200 and moves the draft to `Reviewing`; the public `GET /design-service/design/{id}` stays unchanged until MakerWorld's review approves it. Calling `POST /design-service/my/draft/{id}/withdraw` + `DELETE` cancels the pending review without affecting the live model.
+- **Server handling:** `publish_model` states clearly that submitted edits enter review and offers `withdraw_draft` (`src/tools/publish.ts`).
+- **Reported:** n/a
+- **Sources:** `test/integration/publish-tools.test.ts`
+
+### QUIRK-011 `/my/design/{id}/modelfile` answered 403 for a Bearer client
+
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Observed:** Calling `GET /design-service/my/design/{id}/modelfile` with a valid Bearer token returned HTTP 403 (`{ code: -1 }`) on an owned model while v3 draft detail endpoints succeeded.
+- **Server handling:** Published-model file edits read `draftExtInfo.modelAssets.originModelFiles` from `GET /design-service/my/draft/detail/{id}` instead (`src/tools/publish.ts`).
+- **Reported:** no
+- **Sources:** `src/tools/publish.ts`

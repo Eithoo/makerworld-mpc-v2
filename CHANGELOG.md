@@ -1,5 +1,16 @@
 # Changelog — MakerWorld MCP V2
 
+## Unreleased
+
+### Edit published models (`publish_model`)
+
+- `publish_model` can now edit already-published models of the signed-in account via MakerWorld's v3 edit-draft flow (`edit_published`, `withdraw_draft`, plus `design_id` routing on `submit` and `delete_draft`):
+  - `edit_published` (`design_id`): opens or updates the v3 edit draft (`POST /design-service/edit/my/design/draft`, `GET /design-service/my/draft/detail/{id}`, `POST /design-service/update/design/v3/draft`) for metadata (`title`, `description`, `category_id`, `tags`, `license`, `visibility`), `cover`, adding/removing/replacing `photos` and `renders` (preserving `isRealLifePhoto: 0` on existing published photos and all existing print profiles), and adding/removing/replacing raw model `files` in `originModelFiles`.
+  - `submit` (with `draft_id` + `design_id`): confirms before handing the edit draft to MakerWorld's review queue (`Reviewing`) and invalidates cached model reads.
+  - `withdraw_draft`: pulls a submitted edit draft back out of review (`POST /design-service/my/draft/{id}/withdraw`).
+  - `delete_draft` (with `draft_id` + `design_id`): discards an unpublished v3 edit draft after confirmation while leaving the live published model untouched.
+- Added payload snapshots for `edit published model`, `submit published edit`, `withdraw draft`, and `delete published edit` (`test/integration/payload-snapshots.test.ts`); existing v2 draft snapshots are unchanged.
+
 ## 1.2.0 — 2026-12-20
 
 `publish_model` uploads only from the download folder unless `MW_UPLOAD_DIR` names other folders. Replies and confirmations check what they are about, and more text written by MakerWorld users is marked as such.

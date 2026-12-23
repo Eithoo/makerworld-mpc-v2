@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Draft } from "../../src/mw/types.js";
+import type { Draft, DraftExtInfo } from "../../src/mw/types.js";
 import { TOKEN } from "../fixtures/account.js";
 import * as fx from "../fixtures/publish.js";
 import {
@@ -16,6 +16,7 @@ import {
   json,
   publicRoutes,
   type Route,
+  v3DraftRoutes,
 } from "../helpers.js";
 
 let session: Awaited<ReturnType<typeof connect>> | undefined;
@@ -393,5 +394,452 @@ describe("publish_model: submit and delete", () => {
     expect(res.text).toContain("update_draft");
     const none = await s.call("publish_model", { action: "delete_draft" });
     expect(none.text).toContain("needs draft_id");
+  });
+});
+
+describe("publish_model published model editing (v3)", () => {
+  const writes = (a: FakeApi) =>
+    a.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
+
+  it("opens edit draft without writing when only design_id is supplied", async () => {
+    const { route } = v3DraftRoutes();
+    const a = api(route);
+    const s = await start(a);
+
+    const res = await s.call("publish_model", {
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+    });
+    expect(res.isError, res.text).toBeFalsy();
+    expect(writes(a)).toEqual(["POST /design-service/edit/my/design/draft"]);
+    expect(res.structured).toMatchObject({
+      action: "edit_published",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      photos: 3,
+      has_cover: true,
+      ready_to_publish: true,
+    });
+    expect(res.text).toContain(`/my/creator-center/upload/${fx.V3_DRAFT_ID}/info`);
+  });
+
+  it("updates metadata, visibility, cover, photos/renders and files while preserving profiles and flags", async () => {
+    const seed = structuredClone(fx.v3DraftInfo);
+    seed.draftExtInfo.modelAssets.originModelFiles.push({
+      isDir: true,
+      dirName: "CAD",
+      unikey: "dir-1",
+      modelName: "",
+      modelFileName: "",
+      modelSize: 0,
+      modelType: "",
+      modelUpdateTime: "",
+      modelUrl: "",
+      protected: false,
+      children: [
+        {
+          modelName: "inside-dir.stl",
+          modelFileName: "inside-dir.stl",
+          modelSize: 4000,
+          modelType: "stl",
+          modelUpdateTime: "2026-12-02T12:52:29.992Z",
+          modelUrl: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/inside-dir.stl",
+          protected: false,
+          isDir: false,
+          unikey: "leaf-in-dir-1",
+        },
+      ],
+    } as never);
+    seed.draftExtInfo.modelBaseInfo.designPictures = [
+      {
+        name: "old-render.png",
+        url: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/old-render.png",
+        isRealLifePhoto: -1,
+        isCompression: 0,
+      },
+    ] as never;
+
+    const { state, route } = v3DraftRoutes(seed);
+    const a = api(route);
+    const s = await start(a);
+
+    const res = await s.call("publish_model", {
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      title: "Key Tag Revised",
+      description: "Line one\n\nLine two",
+      category_id: 903,
+      tags: ["updated", "edc"],
+      license: "CC0",
+      visibility: "private",
+      remove_files: ["inside-dir.stl"],
+      files: [file("revised.step", "step-bytes")],
+      cover: file("new-cover.jpg"),
+      remove_pictures: ["PRINT-1.JPG", "old-render.png"],
+      photos: [file("new-print.jpg")],
+      renders: [file("new-render.png")],
+    });
+    expect(res.isError, res.text).toBeFalsy();
+    const ext = state.v3.draftExtInfo as DraftExtInfo;
+    expect(ext.modelBaseInfo?.title).toBe("Key Tag Revised");
+    expect(ext.modelBaseInfo?.summary).toBe("<p>Line one</p><p>Line two</p>");
+    expect(ext.modelBaseInfo?.tags).toEqual(["updated", "edc"]);
+    expect(ext.modelBaseInfo?.cover).toMatch(/\.jpg$/);
+    expect(ext.modelSetting?.licenseId).toBe(1);
+    expect(ext.modelSetting?.designPrivate).toBe(3);
+    // Untouched existing realPictures keep isRealLifePhoto: 0; new photo gets 1.
+    expect(ext.modelBaseInfo?.realPictures).toHaveLength(3);
+    expect(ext.modelBaseInfo?.realPictures?.[0]?.isRealLifePhoto).toBe(0);
+    expect(ext.modelBaseInfo?.realPictures?.[2]).toMatchObject({ name: "new-print.jpg", isRealLifePhoto: 1 });
+    expect(ext.modelBaseInfo?.designPictures).toHaveLength(1);
+    expect(ext.modelBaseInfo?.designPictures?.[0]).toMatchObject({
+      name: "new-render.png",
+      isRealLifePhoto: -1,
+    });
+    // Directory emptied by remove_files is dropped; original key-tag.step stays + revised.step added.
+    expect(ext.modelAssets?.originModelFiles?.map((f) => f.modelName)).toEqual([
+      "key-tag.step",
+      "revised.step",
+    ]);
+    // Print profiles remain untouched.
+    expect(ext.modelInstanceList).toHaveLength(1);
+    expect(res.structured).toMatchObject({
+      action: "edit_published",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      photos: 3,
+      renders: 1,
+      ready_to_publish: true,
+    });
+  });
+
+  it("supports replace_files and replace_pictures on edit_published", async () => {
+    const { state, route } = v3DraftRoutes();
+    const a = api(route);
+    const s = await start(a);
+    const res = await s.call("publish_model", {
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      replace_files: true,
+      files: [file("only.stl")],
+      replace_pictures: true,
+      photos: [file("p1.jpg"), file("p2.jpg"), file("p3.jpg")],
+    });
+    expect(res.isError, res.text).toBeFalsy();
+    const ext = state.v3.draftExtInfo as DraftExtInfo;
+    expect(ext.modelAssets?.originModelFiles?.map((f) => f.modelName)).toEqual(["only.stl"]);
+    expect(ext.modelBaseInfo?.realPictures?.map((p) => p.name)).toEqual(["p1.jpg", "p2.jpg", "p3.jpg"]);
+  });
+
+  it("rejects invalid edit_published inputs before calling upload or draft save", async () => {
+    const { route } = v3DraftRoutes();
+    const a = api(route);
+    const s = await start(a);
+
+    expect((await s.call("publish_model", { action: "edit_published" })).text).toContain("needs design_id");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          draft_id: 1,
+        })
+      ).text,
+    ).toContain("omit draft_id");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          replace_files: true,
+        })
+      ).text,
+    ).toContain("replace_files needs files");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          replace_pictures: true,
+        })
+      ).text,
+    ).toContain("replace_pictures needs");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          tags: Array.from({ length: 11 }, (_, i) => `t${i}`),
+        })
+      ).text,
+    ).toContain("at most 10 tags");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          remove_files: ["nope.stl"],
+        })
+      ).text,
+    ).toContain("Could not find file(s)");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          remove_pictures: ["nope.jpg"],
+        })
+      ).text,
+    ).toContain("Could not find picture(s)");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          files: [file("key-tag.step")],
+        })
+      ).text,
+    ).toContain("already has a raw file");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "edit_published",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          renders: Array.from({ length: 14 }, (_, i) => file(`r${i}.png`)),
+        })
+      ).text,
+    ).toContain("16 total media");
+    expect(
+      (
+        await s.call("publish_model", {
+          action: "create_draft",
+          design_id: fx.PUBLISHED_DESIGN_ID,
+          files: [file("a.stl")],
+        })
+      ).text,
+    ).toContain("use edit_published");
+  });
+
+  it("submits, withdraws and discards a v3 edit_published draft with confirmations and cache reset", async () => {
+    const seedIncomplete = structuredClone(fx.v3DraftInfo);
+    seedIncomplete.draftExtInfo.modelBaseInfo.realPictures = [];
+    const badRoute = v3DraftRoutes(seedIncomplete).route;
+    let s = await start(api(badRoute));
+    const incomplete = await s.call("publish_model", {
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      user_confirmed: true,
+    });
+    expect(incomplete.isError).toBe(true);
+    expect(incomplete.text).toContain("at least 3 real photos");
+
+    const { route } = v3DraftRoutes();
+    const a = api(route);
+    s = await start(a);
+    // Warm public model cache, verify mismatch check, decline, then submit & withdraw & delete.
+    await s.call("get_model", { model: fx.PUBLISHED_DESIGN_ID });
+    const readsBefore = a.calls.filter(
+      (c) => c.path === `/design-service/design/${fx.PUBLISHED_DESIGN_ID}`,
+    ).length;
+
+    const mismatch = await s.call("publish_model", {
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: 999999,
+      user_confirmed: true,
+    });
+    expect(mismatch.isError).toBe(true);
+    expect(mismatch.text).toContain("belongs to model");
+
+    const ask = await s.call("publish_model", {
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+    });
+    expect(ask.isError).toBe(true);
+    expect(ask.text).toContain("review queue");
+
+    const sub = await s.call("publish_model", {
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      user_confirmed: true,
+    });
+    expect(sub.isError, sub.text).toBeFalsy();
+    expect(sub.structured).toMatchObject({
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      submitted: true,
+    });
+    // Public cache was invalidated by submit: next get_model fetches again.
+    await s.call("get_model", { model: fx.PUBLISHED_DESIGN_ID });
+    expect(a.calls.filter((c) => c.path === `/design-service/design/${fx.PUBLISHED_DESIGN_ID}`).length).toBe(
+      readsBefore + 1,
+    );
+
+    const w = await s.call("publish_model", {
+      action: "withdraw_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+    });
+    expect(w.isError, w.text).toBeFalsy();
+    expect(w.structured).toMatchObject({
+      action: "withdraw_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      submitted: false,
+    });
+
+    const delAsk = await s.call("publish_model", {
+      action: "delete_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+    });
+    expect(delAsk.isError).toBe(true);
+
+    const del = await s.call("publish_model", {
+      action: "delete_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      user_confirmed: true,
+    });
+    expect(del.isError, del.text).toBeFalsy();
+    expect(del.text).toContain(`Published model ${fx.PUBLISHED_DESIGN_ID} is unchanged`);
+  });
+
+  it("handles folder/URL removals, replace_pictures renders, Reviewing note and strict edge guards", async () => {
+    const seedReview = structuredClone(fx.v3DraftInfo);
+    seedReview.status = 10;
+    seedReview.draftExtInfo.modelAssets.originModelFiles.push({
+      isDir: true,
+      dirName: "STEP_Source",
+      unikey: "dir-step-1",
+      modelName: "",
+      modelFileName: "",
+      modelSize: 0,
+      modelType: "",
+      modelUpdateTime: "",
+      modelUrl: "",
+      protected: false,
+      children: [],
+    } as never);
+    seedReview.draftExtInfo.modelBaseInfo.designPictures = [
+      {
+        name: "r1.png",
+        url: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/r1.png",
+        isRealLifePhoto: -1,
+        isCompression: 0,
+      },
+    ] as never;
+
+    const { state, route } = v3DraftRoutes(seedReview);
+    const a = api(route);
+    const s = await start(a);
+
+    // Open-only shows Reviewing notice when draft status is 10.
+    const opened = await s.call("publish_model", {
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+    });
+    expect(opened.isError, opened.text).toBeFalsy();
+    expect(opened.text).toContain("currently in MakerWorld review");
+
+    // Remove folder by dirName, remove picture by URL + duplicate case filename, replace_pictures with renders.
+    const edited = await s.call("publish_model", {
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      remove_files: ["STEP_Source", "step_source"],
+      remove_pictures: [
+        "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo1.jpg",
+        "print-2.jpg",
+        "PRINT-2.JPG",
+      ],
+      photos: [file("np1.jpg"), file("np2.jpg"), file("np3.jpg")],
+      replace_pictures: true,
+      renders: [file("nr1.png")],
+      files: [file("extra-part.stl")],
+    });
+    expect(edited.isError, edited.text).toBeFalsy();
+    const ext = state.v3.draftExtInfo as DraftExtInfo;
+    expect(ext.modelAssets?.originModelFiles?.some((f) => f.isDir)).toBe(false);
+    expect(ext.modelAssets?.originModelFiles?.find((f) => f.modelFileName === "extra-part.stl")).toBeTruthy();
+    expect(ext.modelBaseInfo?.designPictures?.map((p) => p.name)).toEqual(["nr1.png"]);
+
+    // Reject IMAGE_TYPES prototype property bypass (.constructor) and max origin files > 100.
+    const protoBypass = await s.call("publish_model", {
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      photos: [file("bad.constructor")],
+    });
+    expect(protoBypass.isError).toBe(true);
+    expect(protoBypass.text).toContain("JPG, PNG, WEBP or GIF");
+
+    (state.v3.draftExtInfo as DraftExtInfo).modelAssets!.originModelFiles = Array.from(
+      { length: 100 },
+      (_, i) => ({
+        modelName: `f${i}.stl`,
+        modelFileName: `f${i}.stl`,
+        modelSize: 10,
+        modelUrl: "https://makerworld.bblmw.com/x.stl",
+        isDir: false,
+      }),
+    );
+    const tooManyFiles = await s.call("publish_model", {
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      files: [file("one-too-many.stl")],
+    });
+    expect(tooManyFiles.isError).toBe(true);
+    expect(tooManyFiles.text).toContain("100 raw model files");
+
+    // Reject standalone draft (designId: 0) when paired with design_id on submit / delete_draft.
+    state.v3.designId = 0;
+    const spoofSubmit = await s.call("publish_model", {
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      user_confirmed: true,
+    });
+    expect(spoofSubmit.isError).toBe(true);
+    expect(spoofSubmit.text).toContain("not an edit draft");
+
+    const spoofDelete = await s.call("publish_model", {
+      action: "delete_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      user_confirmed: true,
+    });
+    expect(spoofDelete.isError).toBe(true);
+    expect(spoofDelete.text).toContain("not an edit draft");
+
+    // withdraw_draft validation checks.
+    expect((await s.call("publish_model", { action: "withdraw_draft" })).text).toContain("needs draft_id");
+    expect(
+      (await s.call("publish_model", { action: "withdraw_draft", draft_id: 1, title: "x" })).text,
+    ).toContain("takes only draft_id");
+
+    // submit confirmation shows visibility, license and real-photos warning; < 3 photos points to edit_published.
+    state.v3.designId = fx.PUBLISHED_DESIGN_ID;
+    (state.v3.draftExtInfo as DraftExtInfo).modelSetting!.licenseId = 1;
+    (state.v3.draftExtInfo as DraftExtInfo).modelSetting!.designPrivate = 3;
+    const ask = await s.call("publish_model", {
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+    });
+    expect(ask.isError).toBe(true);
+    expect(ask.text).toContain("private page (CC0)");
+    expect(ask.text).toContain("suspend the account");
+
+    (state.v3.draftExtInfo as DraftExtInfo).modelBaseInfo!.realPictures = [];
+    const needPhotos = await s.call("publish_model", {
+      action: "submit",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      user_confirmed: true,
+    });
+    expect(needPhotos.isError).toBe(true);
+    expect(needPhotos.text).toContain("edit_published (photos)");
   });
 });
