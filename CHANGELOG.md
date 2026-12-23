@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Manage print profiles (`manage_print_profile`)
+
+- Added `manage_print_profile` to add, update, delete, hide/show (`set_visibility`), toggle Author's Choice (`set_authors_choice`), and `reorder` `.3mf` print profiles on published MakerWorld models (`src/tools/profiles.ts`):
+  - Pure-Node `.3mf` parser and validator (`src/lib/threemf.ts`, zero external dependencies) checks Bambu Studio export metadata, `3D/Objects/*.model` geometry, `Metadata/project_settings.config`, plate PNGs, size (`<= 200 MB`), and ZIP-bomb inflation limits before upload.
+  - Cloud slice pipeline looks up `GET /iot-service/api/slicer/device/compatibility`, uploads `.3mf` + extracted plate PNG fallback, runs `POST /design-service/batch/my/model/slice` + `/query`, normalizes empty `plates[i].name` and missing-URL `auxiliary*` entries, and saves to `editDesign` (own model) or `newInstance` / `editInstance` (third-party model).
+  - Confirmation-gated `delete` (`DELETE /my/instance/{id}` or `offlineByAuthor` with `third_party: true`), `set_visibility` (`online`/`offline`), and `submit: true` draft submission.
+- Added payload snapshots for all 6 `manage_print_profile` actions (`test/integration/payload-snapshots.test.ts`).
+
 ### Edit published models (`publish_model`)
 
 - `publish_model` can now edit already-published models of the signed-in account via MakerWorld's v3 edit-draft flow (`edit_published`, `withdraw_draft`, plus `design_id` routing on `submit` and `delete_draft`):

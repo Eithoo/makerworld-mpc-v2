@@ -14,6 +14,7 @@ import { registerDownloadTools } from "./tools/downloads.js";
 import { registerLibraryTools } from "./tools/library.js";
 import { registerModelTools } from "./tools/models.js";
 import { conformOutput, outputSchemaFor } from "./tools/output.js";
+import { registerProfileTools } from "./tools/profiles.js";
 import { registerPublishTools } from "./tools/publish.js";
 import { registerUserTools } from "./tools/users.js";
 import { parseModelId, type ToolEnv } from "./tools/util.js";
@@ -42,7 +43,7 @@ export interface ServerDeps {
   cache?: ResponseCache;
 }
 
-export const ACCOUNT_NOTE = `Account (this server runs on the user's computer): whoami, list_my_models and list_my_library read the signed-in Bambu Lab account; download_model saves a 3MF or model file to disk; like_model, save_to_collection, manage_collection and follow_user change the user's library. post_comment, rate_print_profile and delete_comment are public under the user's name: show the exact text and act only on the user's own request; they ask for confirmation. publish_model uploads the user's own model as a private draft; submitting publishes it after confirmation. MakerWorld needs at least 3 real photos of the printed model: ask the user for them and never pass renders or generated images as photos. Without a sign-in these tools answer with how to sign in (makerworld-mcp login); pass that on to the user.`;
+export const ACCOUNT_NOTE = `Account (this server runs on the user's computer): whoami, list_my_models and list_my_library read the signed-in Bambu Lab account; download_model saves a 3MF or model file to disk; like_model, save_to_collection, manage_collection and follow_user change the user's library. post_comment, rate_print_profile and delete_comment are public under the user's name: show the exact text and act only on the user's own request; they ask for confirmation. publish_model uploads the user's own model as a private draft; submitting publishes it after confirmation. MakerWorld needs at least 3 real photos of the printed model: ask the user for them and never pass renders or generated images as photos. manage_print_profile adds or updates sliced .3mf print profiles (drafts unless submit is set) and manages visibility, Author's Choice, order and deletion. Without a sign-in these tools answer with how to sign in (makerworld-mcp login); pass that on to the user.`;
 
 export async function createServer(deps: ServerDeps, reqCtx: McpRequestContext): Promise<McpServer> {
   const { config } = deps;
@@ -124,6 +125,7 @@ export async function createServer(deps: ServerDeps, reqCtx: McpRequestContext):
   registerLibraryTools(env);
   registerCommunityTools(env);
   registerPublishTools(env);
+  registerProfileTools(env);
   registerResources(server, env);
   registerPrompts(server);
   return server;

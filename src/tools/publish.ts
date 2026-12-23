@@ -157,15 +157,30 @@ export interface Uploaded extends LocalFile {
   uploadUrl: string;
 }
 
-/** Uploads local files the way the website does and returns where MakerWorld serves them. */
-export async function uploadFiles(
+export interface BufferUpload {
+  name: string;
+  ext: string;
+  data: Buffer;
+  kind: Kind;
+}
+
+export interface UploadedBuffer {
+  name: string;
+  ext: string;
+  size: number;
+  url: string;
+  uploadUrl: string;
+}
+
+async function uploadBatch<T extends { name: string; ext: string; kind: Kind }>(
   c: MakerWorldClient,
-  files: (LocalFile & { kind: Kind })[],
+  items: T[],
+  toBlob: (item: T, contentType: string) => Promise<Blob>,
   signal: AbortSignal,
-): Promise<Uploaded[]> {
-  const out: Uploaded[] = [];
-  for (let i = 0; i < files.length; i += 20) {
-    const batch = files.slice(i, i + 20);
+): Promise<{ item: T; url: string; uploadUrl: string }[]> {
+  const out: { item: T; url: string; uploadUrl: string }[] = [];
+  for (let i = 0; i < items.length; i += 20) {
+    const batch = items.slice(i, i + 20);
     const res = await c.uploadUrls(
       batch.map((f) => uploadName(f.ext)),
       signal,
@@ -179,20 +194,51 @@ export async function uploadFiles(
         f.kind === "picture" && Object.hasOwn(IMAGE_TYPES, f.ext)
           ? IMAGE_TYPES[f.ext]!
           : "application/octet-stream";
-      await c.putFile(uploadUrl, await openAsBlob(f.path), { name: f.name, contentType }, signal);
-      out.push({ ...f, uploadUrl, url: servedUrl(uploadUrl, res.cdnPrefix) });
+      await c.putFile(uploadUrl, await toBlob(f, contentType), { name: f.name, contentType }, signal);
+      out.push({ item: f, uploadUrl, url: servedUrl(uploadUrl, res.cdnPrefix) });
     }
   }
-  const pictures = out.filter((_f, i) => files[i]!.kind === "picture");
+  const pictures = out.filter((r) => r.item.kind === "picture");
   if (pictures.length) await processPictures(c, pictures, signal);
   return out;
+}
+
+/** Uploads local files the way the website does and returns where MakerWorld serves them. */
+export async function uploadFiles(
+  c: MakerWorldClient,
+  files: (LocalFile & { kind: Kind })[],
+  signal: AbortSignal,
+): Promise<Uploaded[]> {
+  const uploaded = await uploadBatch(c, files, (f) => openAsBlob(f.path), signal);
+  return uploaded.map(({ item, url, uploadUrl }) => ({ ...item, url, uploadUrl }));
+}
+
+/** Uploads in-memory buffers (such as PNGs extracted from a `.3mf`) without writing to disk. */
+export async function uploadBuffers(
+  c: MakerWorldClient,
+  files: BufferUpload[],
+  signal: AbortSignal,
+): Promise<UploadedBuffer[]> {
+  const uploaded = await uploadBatch(
+    c,
+    files,
+    async (f, contentType) => new Blob([new Uint8Array(f.data)], { type: contentType }),
+    signal,
+  );
+  return uploaded.map(({ item, url, uploadUrl }) => ({
+    name: item.name,
+    ext: item.ext,
+    size: item.data.length,
+    url,
+    uploadUrl,
+  }));
 }
 
 /**
  * The website lets MakerWorld process every uploaded image and waits for it. Best effort: the
  * draft works without it, so a failure here does not stop the upload.
  */
-async function processPictures(c: MakerWorldClient, pictures: Uploaded[], signal: AbortSignal) {
+async function processPictures(c: MakerWorldClient, pictures: { uploadUrl: string }[], signal: AbortSignal) {
   try {
     const { taskId } = await c.processFiles(
       pictures.map((p) => p.uploadUrl),
@@ -673,6 +719,8 @@ export function registerPublishTools(env: ToolEnv) {
           const ext = detail.draftExtInfo;
           if (!ext)
             throw new MakerWorldApiError(502, "", `MakerWorld returned no draftExtInfo for draft ${id}.`);
+          const v3Type = ext.otherInfo?.draftType;
+          const isProfileDraft = v3Type === "newInstance" || v3Type === "editInstance";
           const facts = v3DraftFacts(id, a.design_id, ext);
           const name = facts.title ? `"${facts.title}"` : `model ${a.design_id}`;
           if (a.action === "delete_draft") {
@@ -693,6 +741,42 @@ export function registerPublishTools(env: ToolEnv) {
               `Discarded edit draft ${id} for ${name}. Published model ${a.design_id} is unchanged.`,
               {
                 structuredContent: { action: a.action, draft_id: id, design_id: a.design_id },
+              },
+            );
+          }
+          if (isProfileDraft) {
+            const instances = ext.modelInstanceList ?? [];
+            if (!instances.length) {
+              throw new InputError(
+                `Print profile draft ${id} has no profile entries. Update it with manage_print_profile first.`,
+              );
+            }
+            const profName = dialogTitle(instances[0]?.instanceBaseInfo?.instanceName, `draft ${id}`);
+            const msg = `Submit print profile "${profName}" on MakerWorld model ${a.design_id} (draft ${id})? Changes enter MakerWorld's review queue before appearing publicly.`;
+            const stop = notConfirmed(
+              confirmAction(server, ctx, msg, a.user_confirmed, config.requireElicitation),
+              declinedText(`Print profile draft ${id} was not submitted.`, config.requireElicitation),
+              `${msg}\n\nShow the user this, and call again with user_confirmed: true only after they agreed.`,
+            );
+            if (stop) return stop;
+            await c.submitDraft(id, signal, a.design_id);
+            return text(
+              [
+                `Submitted print profile "${profName}" (draft ${id}) for model ${a.design_id} to MakerWorld's review.`,
+                bullet([
+                  "MakerWorld places print profile submissions into review before publishing them.",
+                  `Model URL: ${modelUrl(a.design_id)} · withdraw anytime before approval with withdraw_draft.`,
+                ]),
+              ].join("\n"),
+              {
+                structuredContent: {
+                  action: a.action,
+                  draft_id: id,
+                  design_id: a.design_id,
+                  url: v3DraftUrl(id),
+                  title: profName,
+                  submitted: true,
+                },
               },
             );
           }
