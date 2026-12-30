@@ -54,7 +54,7 @@ Signed-off-by: Your Name <you@example.com>
 - Formatting and lint rules come from [Biome](https://biomejs.dev/) ([`biome.json`](biome.json));
   `npm run lint` enforces them in CI, and `npx biome check --write .` fixes most findings.
 - Project rules for tools, schemas and the API client are collected in
-  [CLAUDE.md](CLAUDE.md) (written for coding agents, binding for everyone): for example, every tool
+  [AGENTS.md](AGENTS.md) (written for coding agents, binding for everyone): for example, every tool
   description starts with "MakerWorld:", every tool has all four annotations and returns errors
   with a fix hint, every request to MakerWorld goes through the one client and its pacing, and
   public actions wait for the user's confirmation.

@@ -19,4 +19,4 @@ Format: [README](README.md#entry-format).
 - **Today:** After `DELETE` of a rating, MakerWorld offers no new rating for that print profile.
 - **Server handling:** `delete_comment` with `rating_id` asks for confirmation and says that the rating cannot be given again; `rate_print_profile` changes an existing rating instead (`src/tools/community.ts`).
 - **Reported:** no
-- **Sources:** CHANGELOG 1.0.0 · `CLAUDE.md`
+- **Sources:** CHANGELOG 1.0.0 · `AGENTS.md`
