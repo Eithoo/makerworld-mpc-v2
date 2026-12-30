@@ -17,7 +17,15 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TOKEN } from "../fixtures/account.js";
 import * as fx from "../fixtures/publish.js";
-import { accountRoutes, connect, draftRoutes, fakeApi, publicRoutes, writeRoutes } from "../helpers.js";
+import {
+  accountRoutes,
+  connect,
+  draftRoutes,
+  fakeApi,
+  publicRoutes,
+  v3DraftRoutes,
+  writeRoutes,
+} from "../helpers.js";
 
 let dir: string;
 beforeAll(() => {
@@ -77,6 +85,41 @@ const CORPUS: [name: string, tool: string, args: Args][] = [
     "publish_model",
     { action: "delete_draft", draft_id: fx.DRAFT_ID, user_confirmed: true },
   ],
+  [
+    "edit published model",
+    "publish_model",
+    () => ({
+      action: "edit_published",
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      title: "Key Tag Revised",
+      tags: ["updated"],
+      visibility: "private",
+      files: [file("extra.step")],
+      cover: file("new-cover.jpg"),
+      photos: [file("new-photo.jpg")],
+      renders: [file("new-render.png")],
+    }),
+  ],
+  [
+    "submit published edit",
+    "publish_model",
+    { action: "submit", draft_id: fx.V3_DRAFT_ID, design_id: fx.PUBLISHED_DESIGN_ID, user_confirmed: true },
+  ],
+  [
+    "withdraw draft",
+    "publish_model",
+    { action: "withdraw_draft", draft_id: fx.V3_DRAFT_ID, design_id: fx.PUBLISHED_DESIGN_ID },
+  ],
+  [
+    "delete published edit",
+    "publish_model",
+    {
+      action: "delete_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      design_id: fx.PUBLISHED_DESIGN_ID,
+      user_confirmed: true,
+    },
+  ],
 ];
 
 const UPLOAD_NAME = /\d{4}-\d\d-\d\d_[0-9a-f]+(\.[a-z0-9]+)/g;
@@ -104,7 +147,8 @@ describe("payload snapshots of the changing tools", () => {
     it(name, async () => {
       // A complete draft, so submitting has all it needs.
       const { route } = draftRoutes(fx.completeDraft);
-      const api = fakeApi([route, ...accountRoutes, writeRoutes, ...publicRoutes]);
+      const { route: v3Route } = v3DraftRoutes(fx.v3DraftInfo);
+      const api = fakeApi([v3Route, route, ...accountRoutes, writeRoutes, ...publicRoutes]);
       const since = Date.now() - 1000;
       // The test files are in `dir`: the download folder, and so the upload folder.
       const s = await connect(api, { token: TOKEN, env: { MW_DOWNLOAD_DIR: dir } });

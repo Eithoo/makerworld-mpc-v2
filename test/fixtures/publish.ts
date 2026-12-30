@@ -80,3 +80,127 @@ export function uploadUrls(fileNames: string[]) {
     cdnPrefix: CDN_PREFIX,
   };
 }
+
+export const V3_DRAFT_ID = 9191;
+export const PUBLISHED_DESIGN_ID = 40146;
+
+/** Sanitized MakerWorld v3 `editDesign` draft detail fixture with invented names/ids. */
+export const v3DraftInfo = {
+  draftId: V3_DRAFT_ID,
+  createTime: 1798036909,
+  updateTime: 1798036909,
+  modelId: "US0000example001",
+  uid: 1001,
+  status: 1,
+  title: "Key Tag",
+  cover: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/cover.jpg",
+  resultType: 0,
+  resultDesc: "",
+  designId: PUBLISHED_DESIGN_ID,
+  instanceId: 0,
+  designType: 0,
+  version: 3,
+  draftExtInfo: {
+    modelAssets: {
+      modelFiles: [
+        {
+          name: "key-tag.3mf",
+          size: 52828,
+          url: "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/prof-1.3mf",
+          instanceId: 109644,
+          profileId: 100,
+          f3MfId: "prof-uuid-1",
+          profileId2d: "",
+          isNew: false,
+        },
+      ],
+      originModelFiles: [
+        {
+          modelName: "key-tag.step",
+          modelFileName: "key-tag.step",
+          modelSize: 12000,
+          modelType: "step",
+          modelUpdateTime: "2026-12-02T12:52:29.992Z",
+          modelUrl: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/key-tag.step",
+          protected: false,
+          isDir: false,
+          unikey: "orig-uuid-1",
+        },
+      ],
+      cyberBrick: null,
+    },
+    modelBaseInfo: {
+      title: "Key Tag",
+      summary: "<p>A small key tag.</p>",
+      categoryId: 903,
+      tags: ["keychain"],
+      cover: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/cover.jpg",
+      coverType: 0,
+      coverPortrait: "",
+      // Existing published models carry `isRealLifePhoto: 0` on realPictures (live-observed quirk).
+      realPictures: [
+        {
+          name: "print-1.jpg",
+          url: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo1.jpg",
+          isRealLifePhoto: 0,
+          isCompression: 0,
+        },
+        {
+          name: "print-2.jpg",
+          url: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo2.jpg",
+          isRealLifePhoto: 0,
+          isCompression: 0,
+        },
+        {
+          name: "print-3.jpg",
+          url: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo3.jpg",
+          isRealLifePhoto: 0,
+          isCompression: 0,
+        },
+      ],
+      designPictures: [],
+      designVideo: [],
+      designGuide: [],
+      designOther: [],
+      steps: [],
+    },
+    modelInstanceList: [
+      {
+        model3MF: {
+          name: "key-tag.3mf",
+          size: 52828,
+          url: "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/prof-1.3mf",
+          instanceId: 109644,
+          profileId: 100,
+          f3MfId: "prof-uuid-1",
+          isNew: false,
+        },
+        platesPics: [
+          "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/plate_1.png",
+        ],
+        instanceBaseInfo: {
+          instanceName: "0.2mm Standard",
+          instanceSummary: "<p>0.2mm layer</p>",
+          auxiliaryPictures: [
+            {
+              name: "plate_1.png",
+              url: "https://makerworld.bblmw.com/makerworld/model/20261202/3003/plate_1.png",
+              isRealLifePhoto: 0,
+            },
+          ],
+        },
+        instancePrivate: 1,
+      },
+    ],
+    modelSetting: {
+      modelSource: "original",
+      originals: [],
+      licenseId: 2,
+      designPrivate: 1,
+      designPublishLabelList: ["3D_model"],
+    },
+    packageVersionList: [],
+    publishSetting: { publishWay: 1, publishTime: 0, designUpdateMsg: null, syncToMWGlobal: true },
+    otherInfo: { draftType: "editDesign", publicV3: true },
+  },
+};
