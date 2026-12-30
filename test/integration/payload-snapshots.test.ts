@@ -17,11 +17,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TOKEN } from "../fixtures/account.js";
 import * as fx from "../fixtures/publish.js";
+import { buildTestThreeMf } from "../fixtures/threemf.js";
 import {
   accountRoutes,
   connect,
   draftRoutes,
   fakeApi,
+  profileRoutes,
   publicRoutes,
   v3DraftRoutes,
   writeRoutes,
@@ -34,7 +36,7 @@ beforeAll(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** A file in the temporary folder; returns its absolute path. */
-function file(name: string, body = "bytes"): string {
+function file(name: string, body: Buffer | string = "bytes"): string {
   const path = join(dir, name);
   writeFileSync(path, body);
   return path;
@@ -120,6 +122,53 @@ const CORPUS: [name: string, tool: string, args: Args][] = [
       user_confirmed: true,
     },
   ],
+  [
+    "add print profile",
+    "manage_print_profile",
+    () => ({
+      action: "add",
+      design_id: fx.OWN_DESIGN_ID,
+      file: file("snap-profile.3mf", buildTestThreeMf()),
+      title: "0.2mm Snap",
+    }),
+  ],
+  [
+    "update print profile",
+    "manage_print_profile",
+    {
+      action: "update",
+      design_id: fx.OWN_DESIGN_ID,
+      profile_id: 109644,
+      title: "0.2mm Updated",
+      description: "Stronger infill",
+    },
+  ],
+  [
+    "delete print profile",
+    "manage_print_profile",
+    { action: "delete", design_id: fx.OWN_DESIGN_ID, profile_id: 109644, user_confirmed: true },
+  ],
+  [
+    "set profile visibility",
+    "manage_print_profile",
+    {
+      action: "set_visibility",
+      design_id: fx.OWN_DESIGN_ID,
+      profile_id: 109644,
+      visibility: "private",
+      user_confirmed: true,
+    },
+  ],
+  [
+    "set authors choice",
+    "manage_print_profile",
+    { action: "set_authors_choice", design_id: fx.OWN_DESIGN_ID, profile_id: 109644, recommended: true },
+  ],
+  [
+    "reorder print profiles",
+    "manage_print_profile",
+    { action: "reorder", design_id: fx.OWN_DESIGN_ID, profile_ids: [109645, 109644] },
+  ],
 ];
 
 const UPLOAD_NAME = /\d{4}-\d\d-\d\d_[0-9a-f]+(\.[a-z0-9]+)/g;
@@ -132,7 +181,12 @@ function parseBody(body: string, since: number): unknown {
   if (!body) return undefined;
   try {
     return JSON.parse(normalise(body), (key, value) => {
-      if (key === "unikey" && typeof value === "string" && UUID.test(value)) return "<uuid>";
+      if (
+        (key === "unikey" || key === "bizKey" || key === "f3MfId") &&
+        typeof value === "string" &&
+        UUID.test(value)
+      )
+        return "<uuid>";
       if (key === "modelUpdateTime" && typeof value === "string" && Date.parse(value) >= since)
         return "<now>";
       return value;
@@ -147,8 +201,11 @@ describe("payload snapshots of the changing tools", () => {
     it(name, async () => {
       // A complete draft, so submitting has all it needs.
       const { route } = draftRoutes(fx.completeDraft);
-      const { route: v3Route } = v3DraftRoutes(fx.v3DraftInfo);
-      const api = fakeApi([v3Route, route, ...accountRoutes, writeRoutes, ...publicRoutes]);
+      const { route: v3Route } = v3DraftRoutes(
+        tool === "manage_print_profile" ? fx.ownV3DraftInfo : fx.v3DraftInfo,
+      );
+      const { route: profRoute } = profileRoutes();
+      const api = fakeApi([v3Route, profRoute, route, ...accountRoutes, writeRoutes, ...publicRoutes]);
       const since = Date.now() - 1000;
       // The test files are in `dir`: the download folder, and so the upload folder.
       const s = await connect(api, { token: TOKEN, env: { MW_DOWNLOAD_DIR: dir } });

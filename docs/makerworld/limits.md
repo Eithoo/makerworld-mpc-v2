@@ -42,3 +42,11 @@ none of them; each entry says how it was found. Format: [README](README.md#entry
 - **Server handling:** `publish_model` checks the limits before uploading and lists what is missing before publishing (`src/tools/publish.ts`).
 - **Reported:** n/a
 - **Sources:** CHANGELOG 1.0.0 · `src/tools/publish.ts`
+
+### LIMIT-006 Print profile `.3mf` limits and cloud slicer rate limit
+
+- **Area:** profiles · **Status:** open · **Evidence:** live, bundle · **Last verified:** 2026-12-23 (unreleased)
+- **Limit:** Each sliced `.3mf` print profile upload is capped at 200 MB (`MAX_3MF_BYTES`), a model holds at most 20 print profiles, and `POST /design-service/batch/my/model/slice` can return `{ errCode: 99 }` when the cloud slicer queue is rate-limited.
+- **Server handling:** `manage_print_profile` validates `.3mf` files up to 200 MB locally via `parseThreeMfFile` before uploading, rejects models already at 20 profiles, and surfaces `errCode: 99` as a rate-limit error asking the user to wait (`src/lib/threemf.ts`, `src/tools/profiles.ts`).
+- **Reported:** n/a
+- **Sources:** `src/lib/threemf.ts` · `src/tools/profiles.ts`

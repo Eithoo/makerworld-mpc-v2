@@ -1,5 +1,372 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`payload snapshots of the changing tools > add print profile 1`] = `
+[
+  {
+    "auth": "token",
+    "request": "GET /design-user-service/my/profile",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-service/design/40999",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-service/my/design/draft/v3/count?designId=40999&draftType=editDesign",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "designId": 40999,
+      "draftType": "editDesign",
+    },
+    "request": "POST /design-service/edit/my/design/draft",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-service/my/draft/detail/9292",
+  },
+  {
+    "auth": "token",
+    "request": "GET /iot-service/api/slicer/device/compatibility?dev_setting_name=Bambu+Lab+X1+Carbon+0.4+nozzle",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "fileNames": [
+        "<date>_<random>.3mf",
+      ],
+      "useType": "makerworld/model",
+    },
+    "request": "POST /design-user-service/my/upload",
+  },
+  {
+    "auth": "none",
+    "request": "PUT /makerworld/model/20261202/3003/<date>_<random>.3mf?X-Amz-Expires=900&X-Amz-Signature=SIGNED",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "fileNames": [
+        "<date>_<random>.png",
+      ],
+      "useType": "makerworld/model",
+    },
+    "request": "POST /design-user-service/my/upload",
+  },
+  {
+    "auth": "none",
+    "request": "PUT /makerworld/model/20261202/3003/<date>_<random>.png?X-Amz-Expires=900&X-Amz-Signature=SIGNED",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "files": [
+        {
+          "s3Url": {
+            "url": "https://mw-upload.s3.us-west-2.amazonaws.com/makerworld/model/20261202/3003/<date>_<random>.png?X-Amz-Signature=SIGNED&X-Amz-Expires=900",
+          },
+        },
+      ],
+      "options": [
+        1,
+      ],
+      "source": "makerworld",
+    },
+    "request": "POST /design-user-service/my/process-files",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-user-service/my/process-files?taskId=task-1",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "bizType": "draft_submit",
+      "draftType": "editDesign",
+      "modelId": "US0000example001",
+      "requestList": [
+        {
+          "bizKey": "<uuid>",
+          "designType": 0,
+          "modelFile": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/<date>_<random>.3mf",
+          "title": "0.2mm Snap",
+        },
+      ],
+    },
+    "request": "POST /design-service/batch/my/model/slice",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "modelId": "US0000example001",
+      "requestList": [
+        {
+          "bizKey": "<uuid>",
+          "bizType": "draft_submit",
+        },
+      ],
+    },
+    "request": "POST /design-service/batch/my/model/query",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "draftExtInfo": {
+        "modelAssets": {
+          "cyberBrick": null,
+          "modelFiles": [
+            {
+              "f3MfId": "prof-uuid-1",
+              "instanceId": 109644,
+              "isNew": false,
+              "name": "key-tag.3mf",
+              "profileId": 100,
+              "profileId2d": "",
+              "size": 52828,
+              "url": "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/prof-1.3mf",
+            },
+            {
+              "f3MfId": "<uuid>",
+              "isNew": true,
+              "name": "snap-profile.3mf",
+              "profileId": 777001,
+              "profileId2d": "",
+              "size": 1032,
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/<date>_<random>.3mf",
+            },
+          ],
+          "originModelFiles": [
+            {
+              "isDir": false,
+              "modelFileName": "key-tag.step",
+              "modelName": "key-tag.step",
+              "modelSize": 12000,
+              "modelType": "step",
+              "modelUpdateTime": "2026-12-02T12:52:29.992Z",
+              "modelUrl": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/key-tag.step",
+              "protected": false,
+              "unikey": "orig-uuid-1",
+            },
+          ],
+        },
+        "modelBaseInfo": {
+          "categoryId": 903,
+          "cover": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/cover.jpg",
+          "coverPortrait": "",
+          "coverType": 0,
+          "designGuide": [],
+          "designOther": [],
+          "designPictures": [],
+          "designVideo": [],
+          "realPictures": [
+            {
+              "isCompression": 0,
+              "isRealLifePhoto": 0,
+              "name": "print-1.jpg",
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo1.jpg",
+            },
+            {
+              "isCompression": 0,
+              "isRealLifePhoto": 0,
+              "name": "print-2.jpg",
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo2.jpg",
+            },
+            {
+              "isCompression": 0,
+              "isRealLifePhoto": 0,
+              "name": "print-3.jpg",
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo3.jpg",
+            },
+          ],
+          "steps": [],
+          "summary": "<p>A small key tag.</p>",
+          "tags": [
+            "keychain",
+          ],
+          "title": "Key Tag",
+        },
+        "modelInstanceList": [
+          {
+            "instanceBaseInfo": {
+              "auxiliaryPictures": [
+                {
+                  "isRealLifePhoto": 0,
+                  "name": "plate_1.png",
+                  "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/plate_1.png",
+                },
+              ],
+              "instanceName": "0.2mm Standard",
+              "instanceSummary": "<p>0.2mm layer</p>",
+            },
+            "instancePrivate": 1,
+            "model3MF": {
+              "f3MfId": "prof-uuid-1",
+              "instanceId": 109644,
+              "isNew": false,
+              "name": "key-tag.3mf",
+              "profileId": 100,
+              "size": 52828,
+              "url": "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/prof-1.3mf",
+            },
+            "platesPics": [
+              "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/plate_1.png",
+            ],
+          },
+          {
+            "compatibility": {
+              "dev_model_name": "BL-P001",
+              "dev_product_name": "X1 Carbon",
+              "nozzle_diameter": 0.4,
+            },
+            "hasAssemblyPic": false,
+            "instanceBaseInfo": {
+              "auxiliaryPictures": [
+                {
+                  "isCompression": 0,
+                  "isRealLifePhoto": -1,
+                  "name": "plate_1.png",
+                  "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/<date>_<random>.png",
+                },
+              ],
+              "boms": [],
+              "bomsNeeded": false,
+              "bomsOfFilaments": [],
+              "bomsOfKitsNeeded": false,
+              "bomsOfMaterials": [],
+              "bomsOfOtherPartList": [],
+              "instanceName": "0.2mm Snap",
+              "instanceSummary": "",
+            },
+            "instancePrivate": 1,
+            "instancePublishLabelList": [
+              "3D_model",
+            ],
+            "isPrinterPresetChanged": false,
+            "model3MF": {
+              "f3MfId": "<uuid>",
+              "isNew": true,
+              "name": "snap-profile.3mf",
+              "profileId": 777001,
+              "profileId2d": "",
+              "size": 1032,
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/<date>_<random>.3mf",
+            },
+            "modelInfo": {
+              "auxiliaryBom": [],
+              "auxiliaryGuide": [],
+              "auxiliaryOther": [],
+              "auxiliaryPictures": [
+                {
+                  "name": "uploaded_aux.png",
+                  "url": "https://makerworld.bblmw.com/makerworld/model/aux.png",
+                },
+              ],
+              "compatibility": {
+                "devModelName": "BL-P001",
+                "devProductName": "X1 Carbon",
+                "nozzleDiameter": 0.4,
+              },
+              "f3mf": {
+                "isCompression": 0,
+                "isRealLifePhoto": 0,
+                "name": "part.3mf",
+                "size": 1024,
+                "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/<date>_<random>.3mf",
+              },
+              "hasAssemblyPic": false,
+              "hasFilamentMixed": false,
+              "nozzleTypeList": [],
+              "otherCompatibility": [
+                {
+                  "devModelName": "C13",
+                  "devProductName": "X1E",
+                  "nozzleDiameter": 0.4,
+                },
+              ],
+              "plates": [
+                {
+                  "filaments": [
+                    {
+                      "color": "#00AE42",
+                      "id": "1",
+                      "type": "PLA",
+                      "usedG": "5.87",
+                      "usedM": "1.94",
+                    },
+                  ],
+                  "index": 1,
+                  "label_object_enabled": false,
+                  "name": "Plate 1",
+                  "objects": [
+                    {
+                      "identify_id": "1",
+                      "name": "part.stl",
+                    },
+                  ],
+                  "prediction": 900,
+                  "skipped_objects": [],
+                  "thumbnail": {
+                    "name": "plate_1.png",
+                    "url": "https://makerworld.bblmw.com/makerworld/model/US0000example001/plate_1.png",
+                  },
+                  "warning": [],
+                  "weight": 6,
+                },
+              ],
+              "projectSettings": {
+                "layerHeight": "0.2",
+                "sparseInfillDensity": "15%",
+                "wallLoops": "2",
+              },
+              "qualifiedAssembly": false,
+            },
+            "platesPics": [
+              "https://makerworld.bblmw.com/makerworld/model/US0000example001/plate_1.png",
+            ],
+            "printer": {
+              "model": "Bambu Lab X1 Carbon",
+              "settingsId": "Bambu Lab X1 Carbon 0.4 nozzle",
+              "variant": 0.4,
+            },
+            "projectSettings": {
+              "layerHeight": "0.2",
+              "sparseInfillDensity": "15%",
+              "wallLoops": "2",
+            },
+            "result": "success",
+            "resultDesc": "",
+            "resultType": 0,
+          },
+        ],
+        "modelSetting": {
+          "designPrivate": 1,
+          "designPublishLabelList": [
+            "3D_model",
+          ],
+          "licenseId": 2,
+          "modelSource": "original",
+          "originals": [],
+        },
+        "otherInfo": {
+          "draftType": "editDesign",
+          "publicV3": true,
+        },
+        "packageVersionList": [],
+        "publishSetting": {
+          "designUpdateMsg": null,
+          "publishTime": 0,
+          "publishWay": 1,
+          "syncToMWGlobal": true,
+        },
+      },
+      "draftId": 9292,
+    },
+    "request": "POST /design-service/update/design/v3/draft",
+  },
+]
+`;
+
 exports[`payload snapshots of the changing tools > change a rating 1`] = `
 [
   {
@@ -381,6 +748,18 @@ exports[`payload snapshots of the changing tools > delete collection 1`] = `
 ]
 `;
 
+exports[`payload snapshots of the changing tools > delete print profile 1`] = `
+[
+  {
+    "auth": "token",
+    "body": {
+      "id": 109644,
+    },
+    "request": "DELETE /design-service/my/instance/109644",
+  },
+]
+`;
+
 exports[`payload snapshots of the changing tools > delete published edit 1`] = `
 [
   {
@@ -692,6 +1071,21 @@ exports[`payload snapshots of the changing tools > remove from collection 1`] = 
 ]
 `;
 
+exports[`payload snapshots of the changing tools > reorder print profiles 1`] = `
+[
+  {
+    "auth": "token",
+    "body": {
+      "instanceIds": [
+        109645,
+        109644,
+      ],
+    },
+    "request": "PUT /design-service/design/40999/instancesOrder",
+  },
+]
+`;
+
 exports[`payload snapshots of the changing tools > reply 1`] = `
 [
   {
@@ -734,6 +1128,30 @@ exports[`payload snapshots of the changing tools > save to default collection 1`
       ],
     },
     "request": "PUT /design-service/my/design/favoriteslist",
+  },
+]
+`;
+
+exports[`payload snapshots of the changing tools > set authors choice 1`] = `
+[
+  {
+    "auth": "token",
+    "body": {
+      "authorsChoice": 1,
+    },
+    "request": "PUT /design-service/my/instance/109644/setting",
+  },
+]
+`;
+
+exports[`payload snapshots of the changing tools > set profile visibility 1`] = `
+[
+  {
+    "auth": "token",
+    "body": {
+      "id": 109644,
+    },
+    "request": "PUT /design-service/my/instance/109644/offline",
   },
 ]
 `;
@@ -951,6 +1369,152 @@ exports[`payload snapshots of the changing tools > update collection 1`] = `
       "title": "Shop",
     },
     "request": "PUT /design-service/my/favorites/501",
+  },
+]
+`;
+
+exports[`payload snapshots of the changing tools > update print profile 1`] = `
+[
+  {
+    "auth": "token",
+    "request": "GET /design-user-service/my/profile",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-service/design/40999",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "designId": 40999,
+      "draftType": "editDesign",
+    },
+    "request": "POST /design-service/edit/my/design/draft",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-service/my/draft/detail/9292",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "draftExtInfo": {
+        "modelAssets": {
+          "cyberBrick": null,
+          "modelFiles": [
+            {
+              "f3MfId": "prof-uuid-1",
+              "instanceId": 109644,
+              "isNew": false,
+              "name": "key-tag.3mf",
+              "profileId": 100,
+              "profileId2d": "",
+              "size": 52828,
+              "url": "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/prof-1.3mf",
+            },
+          ],
+          "originModelFiles": [
+            {
+              "isDir": false,
+              "modelFileName": "key-tag.step",
+              "modelName": "key-tag.step",
+              "modelSize": 12000,
+              "modelType": "step",
+              "modelUpdateTime": "2026-12-02T12:52:29.992Z",
+              "modelUrl": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/key-tag.step",
+              "protected": false,
+              "unikey": "orig-uuid-1",
+            },
+          ],
+        },
+        "modelBaseInfo": {
+          "categoryId": 903,
+          "cover": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/cover.jpg",
+          "coverPortrait": "",
+          "coverType": 0,
+          "designGuide": [],
+          "designOther": [],
+          "designPictures": [],
+          "designVideo": [],
+          "realPictures": [
+            {
+              "isCompression": 0,
+              "isRealLifePhoto": 0,
+              "name": "print-1.jpg",
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo1.jpg",
+            },
+            {
+              "isCompression": 0,
+              "isRealLifePhoto": 0,
+              "name": "print-2.jpg",
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo2.jpg",
+            },
+            {
+              "isCompression": 0,
+              "isRealLifePhoto": 0,
+              "name": "print-3.jpg",
+              "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/photo3.jpg",
+            },
+          ],
+          "steps": [],
+          "summary": "<p>A small key tag.</p>",
+          "tags": [
+            "keychain",
+          ],
+          "title": "Key Tag",
+        },
+        "modelInstanceList": [
+          {
+            "instanceBaseInfo": {
+              "auxiliaryPictures": [
+                {
+                  "isRealLifePhoto": 0,
+                  "name": "plate_1.png",
+                  "url": "https://makerworld.bblmw.com/makerworld/model/20261202/3003/plate_1.png",
+                },
+              ],
+              "instanceName": "0.2mm Updated",
+              "instanceSummary": "<p>Stronger infill</p>",
+            },
+            "instancePrivate": 1,
+            "model3MF": {
+              "f3MfId": "prof-uuid-1",
+              "instanceId": 109644,
+              "isNew": false,
+              "name": "key-tag.3mf",
+              "profileId": 100,
+              "size": 52828,
+              "url": "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/prof-1.3mf",
+            },
+            "platesPics": [
+              "https://makerworld.bblmw.com/makerworld/model/US0000example001/100/instance/plate_1.png",
+            ],
+          },
+        ],
+        "modelSetting": {
+          "designPrivate": 1,
+          "designPublishLabelList": [
+            "3D_model",
+          ],
+          "licenseId": 2,
+          "modelSource": "original",
+          "originals": [],
+        },
+        "otherInfo": {
+          "draftType": "editDesign",
+          "publicV3": true,
+        },
+        "packageVersionList": [],
+        "publishSetting": {
+          "designUpdateMsg": null,
+          "publishTime": 0,
+          "publishWay": 1,
+          "syncToMWGlobal": true,
+        },
+      },
+      "draftId": 9292,
+    },
+    "request": "POST /design-service/update/design/v3/draft",
   },
 ]
 `;

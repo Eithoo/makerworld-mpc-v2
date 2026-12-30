@@ -204,3 +204,78 @@ export const v3DraftInfo = {
     otherInfo: { draftType: "editDesign", publicV3: true },
   },
 };
+
+export const OWN_DESIGN_ID = 40999;
+export const OWN_V3_DRAFT_ID = 9292;
+export const GENERATED_MODEL_ID = "US0000newprof001";
+export const NEW_INSTANCE_DRAFT_ID = 9393;
+
+export const slicerCompat = {
+  compatibility: {
+    dev_model_name: "BL-P001",
+    dev_product_name: "X1 Carbon",
+    nozzle_diameter: 0.4,
+  },
+  other_compatibility: [{ dev_model_name: "C13", dev_product_name: "X1E", nozzle_diameter: 0.4 }],
+};
+
+/**
+ * Intentionally includes an empty `plates[0].name` and an auxiliary picture without `.url` so tests
+ * verify both live-discovered slice normalizers run before `updateV3Draft` / `createV3Draft`.
+ */
+export const sliceResultJson = JSON.stringify({
+  profile: {
+    f3mf: {
+      name: "part.3mf",
+      dir: "3D",
+      bucket: "public",
+      size: 1024,
+    },
+    auxiliary_pictures: [
+      { name: "un_uploaded.png", dir: "Auxiliaries/.thumbnails", bucket: "public" },
+      { name: "uploaded_aux.png", url: "https://makerworld.bblmw.com/makerworld/model/aux.png" },
+    ],
+    auxiliary_bom: [{ name: "bom.pdf" }],
+    auxiliary_guide: [],
+    auxiliary_other: [],
+    plates: [
+      {
+        index: 1,
+        name: "",
+        prediction: 900,
+        weight: 5.87,
+        thumbnail: {
+          name: "plate_1.png",
+          url: "https://makerworld.bblmw.com/makerworld/model/US0000example001/plate_1.png",
+          bucket: "or-cloud-model-prod",
+        },
+        filaments: [{ id: "1", type: "PLA", color: "#00AE42", used_m: "1.94", used_g: "5.87" }],
+        objects: [{ name: "part.stl", identify_id: "1" }],
+        gcode: { name: "plate_1.gcode", dir: "Metadata", bucket: "or-cloud-model-prod" },
+      },
+    ],
+    has_assembly_pic: false,
+    filament_is_mixed: ["0"],
+  },
+});
+
+export const ownV3DraftInfo = {
+  ...v3DraftInfo,
+  draftId: OWN_V3_DRAFT_ID,
+  uid: 3003,
+  designId: OWN_DESIGN_ID,
+};
+
+export const thirdPartyInstanceDraftInfo = {
+  draftId: 9494,
+  modelId: "US0000comm001",
+  uid: 3003,
+  designId: PUBLISHED_DESIGN_ID,
+  instanceId: 109644,
+  version: 3,
+  draftExtInfo: {
+    modelAssets: { modelFiles: v3DraftInfo.draftExtInfo.modelAssets.modelFiles },
+    modelInstanceList: structuredClone(v3DraftInfo.draftExtInfo.modelInstanceList),
+    otherInfo: { draftType: "editInstance" },
+  },
+};

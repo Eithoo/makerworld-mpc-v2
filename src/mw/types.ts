@@ -472,6 +472,8 @@ export interface CreatedDraft {
   id?: number;
 }
 
+export type V3DraftType = "newDesign" | "editDesign" | "newInstance" | "editInstance";
+
 /** License IDs used in MakerWorld v3 `modelSetting.licenseId` (verified against `/design/license`). */
 export const V3_LICENSE_IDS = {
   CC0: 1,
@@ -492,6 +494,16 @@ const V3_LICENSE_NAMES: Record<number, string> = Object.fromEntries(
 );
 
 export const v3LicenseName = (id?: number): string | undefined => (id ? V3_LICENSE_NAMES[id] : undefined);
+
+export interface V3DraftCountItem {
+  status?: string;
+  count?: number;
+}
+
+export interface V3DraftCountResponse {
+  countList?: V3DraftCountItem[] | null;
+  editDraftId?: number;
+}
 
 export interface V3PictureEntry {
   name?: string;
@@ -618,4 +630,78 @@ export interface V3DraftInfo {
 
 export interface V3DraftDetailResponse {
   draftInfo?: V3DraftInfo;
+}
+
+export interface SlicerDeviceCompat {
+  dev_model_name?: string;
+  dev_product_name?: string;
+  nozzle_diameter?: number;
+  devModelName?: string;
+  devProductName?: string;
+  nozzleDiameter?: number;
+  [key: string]: unknown;
+}
+
+export interface SlicerCompatibilityResponse {
+  compatibility?: SlicerDeviceCompat | null;
+  other_compatibility?: SlicerDeviceCompat[] | null;
+  otherCompatibility?: SlicerDeviceCompat[] | null;
+}
+
+export interface GenerateModelIdRequest {
+  title: string;
+  draftType: V3DraftType;
+  designId?: number;
+}
+
+export interface GenerateModelIdResponse {
+  modelId?: string;
+  id?: string;
+}
+
+export interface SliceBatchItem {
+  bizKey: string;
+  modelFile: string;
+  designType?: number;
+  title?: string;
+}
+
+export interface StartSliceRequest {
+  bizType: "draft_submit";
+  draftType: V3DraftType;
+  modelId: string;
+  requestList: SliceBatchItem[];
+}
+
+export interface StartSliceResponse {
+  errCode?: number;
+  errMsg?: string;
+  [key: string]: unknown;
+}
+
+export interface QuerySliceRequest {
+  modelId: string;
+  requestList: { bizType: "draft_submit"; bizKey: string }[];
+}
+
+export interface SliceQueryItem {
+  bizKey?: string;
+  status?: string;
+  profileId?: number;
+  sliceResult?: string;
+  errorMsg?: string;
+  errMsg?: string;
+  error?: string;
+  [key: string]: unknown;
+}
+
+export interface QuerySliceResponse {
+  errCode?: number;
+  errMsg?: string;
+  modelSliceEntityList?: SliceQueryItem[] | null;
+  [key: string]: unknown;
+}
+
+export interface ProfileFileResponse {
+  f3mf?: { name?: string; url?: string } | null;
 }

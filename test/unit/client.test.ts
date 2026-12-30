@@ -474,10 +474,10 @@ describe("uploads", () => {
 });
 
 describe("v3 draft client methods", () => {
-  it("omits X-BBL-* headers and unwraps draftDetail responses safely", async () => {
+  it("reads v3DraftCount, omits X-BBL-* headers, and unwraps draftDetail responses safely", async () => {
     const seenBblHeaders: (string | null)[] = [];
     const api = fakeApi([
-      ({ path, headers }) => {
+      ({ path, query, headers }) => {
         for (const name of [
           "x-bbl-client-type",
           "x-bbl-client-version",
@@ -486,6 +486,12 @@ describe("v3 draft client methods", () => {
         ]) {
           seenBblHeaders.push(headers.get(name));
         }
+        if (path === "/design-service/my/design/draft/v3/count")
+          return json({
+            countList: [{ status: "Reviewing", count: 1 }],
+            editDraftId: 0,
+            designId: query.get("designId"),
+          });
         if (path === "/design-service/edit/my/design/draft") return json({ id: 10 });
         if (path === "/design-service/my/draft/detail/10")
           return json({ draftInfo: { draftId: 10, modelId: "M1" } });
@@ -495,10 +501,82 @@ describe("v3 draft client methods", () => {
       },
     ]);
     const c = client(api, { token: TOKEN });
+    const count = await c.v3DraftCount(40146, "editDesign");
+    expect(count.countList?.[0]).toEqual({ status: "Reviewing", count: 1 });
     await expect(c.openEditDraft({ designId: 40146, draftType: "editDesign" })).resolves.toEqual({ id: 10 });
     await expect(c.draftDetail(10)).resolves.toMatchObject({ draftId: 10, modelId: "M1" });
     await expect(c.draftDetail(11)).resolves.toMatchObject({ draftId: 11, modelId: "M2" });
     await expect(c.draftDetail(12)).resolves.toEqual({});
     expect(seenBblHeaders.every((v) => v === null)).toBe(true);
+  });
+});
+
+describe("print profile client methods", () => {
+  it("caches IoT slicer compatibility and invalidates design cache on profile mutations", async () => {
+    let compatHits = 0;
+    let designHits = 0;
+    const api = fakeApi([
+      ({ method, path }) => {
+        if (method === "GET" && path === "/iot-service/api/slicer/device/compatibility") {
+          compatHits++;
+          return json({ compatibility: { dev_model_name: "BL-P001", nozzle_diameter: 0.4 } });
+        }
+        if (method === "GET" && path === "/design-service/design/40999") {
+          designHits++;
+          return json({ id: 40999, title: "Test" });
+        }
+        if (method === "POST" && path === "/design-service/generate/design/modelid")
+          return json({ modelId: "M99" });
+        if (method === "POST" && path === "/design-service/create/design/v3/draft") return json({ id: 55 });
+        if (method === "POST" && path === "/design-service/batch/my/model/slice") return json({ errCode: 0 });
+        if (method === "POST" && path === "/design-service/batch/my/model/query")
+          return json({ errCode: 0, modelSliceEntityList: [{ status: "success", profileId: 10 }] });
+        if (method === "GET" && path === "/design-service/my/instance/77/profilefile")
+          return json({ f3mf: { name: "a.3mf", url: "https://makerworld.bblmw.com/a.3mf" } });
+        if (
+          (method === "DELETE" && path === "/design-service/my/instance/77") ||
+          (method === "PUT" &&
+            /^\/design-service\/(my\/instance\/77\/.+|design\/40999\/instancesOrder)$/.test(path))
+        ) {
+          return new Response("", { status: 200 });
+        }
+        return undefined;
+      },
+    ]);
+
+    const c = client(api, { token: TOKEN });
+    await c.slicerCompatibility("X1C 0.4");
+    await c.slicerCompatibility("X1C 0.4");
+    expect(compatHits).toBe(1);
+
+    await c.design(40999);
+    await c.setPrintProfileOnline(77, false, undefined, 40999);
+    await c.design(40999);
+    expect(designHits).toBe(2);
+
+    await c.setPrintProfileAuthorsChoice(77, true, undefined, 40999);
+    await c.removeThirdPartyProfile(77, undefined, 40999);
+    await c.deletePrintProfile(77, undefined, 40999);
+    await c.reorderPrintProfiles(40999, [78, 77]);
+    await expect(
+      c.generateModelId({ title: "T", draftType: "newInstance", designId: 40999 }),
+    ).resolves.toEqual({
+      modelId: "M99",
+    });
+    await expect(
+      c.createV3Draft({ draftType: "newInstance", originDesignId: 40999, modelId: "M99", draftExtInfo: {} }),
+    ).resolves.toEqual({ id: 55 });
+    await expect(
+      c.startModelSlice({
+        bizType: "draft_submit",
+        draftType: "newInstance",
+        modelId: "M99",
+        requestList: [{ bizKey: "b1", modelFile: "u", title: "T" }],
+      }),
+    ).resolves.toEqual({ errCode: 0 });
+    await expect(
+      c.queryModelSlice({ modelId: "M99", requestList: [{ bizType: "draft_submit", bizKey: "b1" }] }),
+    ).resolves.toMatchObject({ errCode: 0 });
+    await expect(c.myProfileFile(77)).resolves.toMatchObject({ f3mf: { name: "a.3mf" } });
   });
 });
