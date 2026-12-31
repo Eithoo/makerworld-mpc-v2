@@ -81,6 +81,15 @@ export function uploadUrls(fileNames: string[]) {
   };
 }
 
+/** `draft/detail/{id}` of a plain v2 draft (read on 2026-12-31, shortened): it has `draftExtInfo` too. */
+export const v2DraftDetail = {
+  draftId: DRAFT_ID,
+  designId: 0,
+  status: 1,
+  version: 0,
+  draftExtInfo: { otherInfo: { draftType: "newDesign" } },
+};
+
 export const V3_DRAFT_ID = 9191;
 export const PUBLISHED_DESIGN_ID = 40146;
 

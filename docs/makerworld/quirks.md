@@ -99,3 +99,11 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 - **Server handling:** When `submit` or `delete_draft` is called without `design_id`, `publish_model` checks for this stripped/linked shape via `GET /design-service/my/draft/detail/{id}` and asks the caller to pass `design_id` instead of taking the v2 path; `update_draft` does the same check and points to `edit_published` (`src/tools/publish.ts`).
 - **Reported:** n/a
 - **Sources:** `src/tools/publish.ts`
+
+### QUIRK-013 Plain v2 drafts have `draftExtInfo` in `draft/detail` too
+
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-31 (unreleased)
+- **Observed:** `GET /design-service/my/draft/detail/{id}` on a plain v2 draft of a new model returns HTTP 200 with `designId: 0`, `version: 0` and a `draftExtInfo` whose `otherInfo.draftType` is `newDesign`. Only `designId` and `draftType` (`editDesign`) tell an edit draft apart. How the v2 read looks for a new model's draft with `version: 3` was not checked.
+- **Server handling:** `publish_model` takes a draft for an edit draft by `designId` or `draftType`, not by `draftExtInfo`. To be safe, `update_draft` also refuses a `version: 3` draft whose v2 read has no license and no model files, and points to the website (`src/tools/publish.ts`).
+- **Reported:** n/a
+- **Sources:** `test/fixtures/publish.ts`

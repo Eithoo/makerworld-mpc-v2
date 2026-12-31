@@ -943,4 +943,46 @@ describe("publish_model published model editing (v3)", () => {
     expect(res.isError, res.text).toBeFalsy();
     expect(state.draft.title).toBe("Key Tag v2");
   });
+
+  it("recognises an edit draft by its type when no design id comes back", async () => {
+    const { route } = v3DraftRoutes({ ...fx.v3DraftInfo, designId: 0 });
+    const a = api(route);
+    const s = await start(a);
+
+    for (const args of [{ action: "update_draft", title: "Key Tag v2" }, { action: "submit" }]) {
+      const res = await s.call("publish_model", { ...args, draft_id: fx.V3_DRAFT_ID });
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain("edit draft");
+      expect(res.text).toContain("design_id");
+    }
+    expect(writes(a)).toEqual([]);
+  });
+
+  it("update_draft leaves a new model's draft from the newer upload form alone", async () => {
+    const seed = structuredClone(fx.v3DraftInfo);
+    seed.designId = 0;
+    seed.draftExtInfo.otherInfo.draftType = "newDesign";
+    const { state, route } = v3DraftRoutes(seed);
+    const a = api(route);
+    const s = await start(a);
+
+    const res = await s.call("publish_model", {
+      action: "update_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      title: "Key Tag v2",
+      files: [file("extra.stl")],
+    });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain("newer upload form");
+    expect(res.text).toContain(`/upload/${fx.V3_DRAFT_ID}/info`);
+    expect(writes(a)).toEqual([]);
+    expect(state.uploads).toEqual([]);
+
+    const del = await s.call("publish_model", {
+      action: "delete_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      user_confirmed: true,
+    });
+    expect(del.isError, del.text).toBeFalsy();
+  });
 });

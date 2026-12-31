@@ -544,20 +544,23 @@ function v3EditText(head: string, f: ReturnType<typeof v3DraftFacts>, extraNote?
 }
 
 /**
- * Is draft `id`, read as the v2 `draft`, really an edit draft of a published model? MakerWorld
- * answers the v2 read of such a draft without its files and pictures (QUIRK-012), so the v2 path
- * must not go on with it: saving that answer as the whole form could empty the edit draft.
+ * What draft `id`, read as the v2 `draft`, really is. MakerWorld answers the v2 read of an edit
+ * draft without its files and pictures (QUIRK-012), so the v2 path must not go on with it: saving
+ * that answer as the whole form could empty the draft. `draftExtInfo` says nothing about the kind,
+ * plain v2 drafts have it too (QUIRK-013).
  */
-async function findEditDraft(
+async function draftKind(
   c: MakerWorldClient,
   id: number,
   draft: Draft,
   signal: AbortSignal,
-): Promise<{ designId?: number } | undefined> {
-  if (!draft.designId && (draft.license || draft.modelFiles?.length)) return undefined;
+): Promise<{ edit: boolean; designId?: number; v3: boolean }> {
+  if (!draft.designId && (draft.license || draft.modelFiles?.length)) return { edit: false, v3: false };
   const detail = await c.draftDetail(id, signal).catch(() => undefined);
-  if (!detail?.designId && !detail?.draftExtInfo && !draft.designId) return undefined;
-  return { designId: detail?.designId || draft.designId || undefined };
+  const designId = detail?.designId || draft.designId || undefined;
+  const draftType = detail?.draftExtInfo?.otherInfo?.draftType;
+  const edit = !!designId || (typeof draftType === "string" && draftType.startsWith("edit"));
+  return { edit, designId, v3: detail?.version === 3 };
 }
 
 export function registerPublishTools(env: ToolEnv) {
@@ -738,11 +741,11 @@ export function registerPublishTools(env: ToolEnv) {
         }
 
         const draft = await c.draft(id, signal);
-        const edit = await findEditDraft(c, id, draft, signal);
-        if (edit)
+        const kind = await draftKind(c, id, draft, signal);
+        if (kind.edit)
           throw new InputError(
-            edit.designId
-              ? `Draft ${id} is an edit draft for published model ${edit.designId}; pass design_id: ${edit.designId}.`
+            kind.designId
+              ? `Draft ${id} is an edit draft for published model ${kind.designId}; pass design_id: ${kind.designId}.`
               : `Draft ${id} is a v3 edit draft; pass design_id for the published model.`,
           );
         const facts = draftFacts(id, draft);
@@ -979,10 +982,14 @@ export function registerPublishTools(env: ToolEnv) {
 
       const id = a.draft_id;
       const base = id ? await c.draft(id, signal) : emptyDraft();
-      const edit = id ? await findEditDraft(c, id, base, signal) : undefined;
-      if (edit)
+      const kind = id ? await draftKind(c, id, base, signal) : undefined;
+      if (kind?.edit)
         throw new InputError(
-          `Draft ${id} is an edit draft for ${edit.designId ? `published model ${edit.designId}` : "a published model"}; update_draft would overwrite it. Change it with edit_published (${edit.designId ? `design_id: ${edit.designId}` : "design_id of that model"}, without draft_id).`,
+          `Draft ${id} is an edit draft for ${kind.designId ? `published model ${kind.designId}` : "a published model"}; update_draft would overwrite it. Change it with edit_published (${kind.designId ? `design_id: ${kind.designId}` : "design_id of that model"}, without draft_id).`,
+        );
+      if (id && kind?.v3)
+        throw new InputError(
+          `Draft ${id} was made with MakerWorld's newer upload form; update_draft could overwrite what is in it. Ask the user to change it on the website: ${v3DraftUrl(id)}`,
         );
       const modelBytes =
         modelFiles(base).reduce((sum, f) => sum + (f.modelSize ?? 0), 0) +
