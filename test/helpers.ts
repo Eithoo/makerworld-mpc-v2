@@ -192,6 +192,8 @@ export function draftRoutes(start: Record<string, unknown> = fx.draft) {
       if (method === "PUT") state.draft = JSON.parse(body);
       return new Response("", { status: 200 });
     }
+    if (method === "GET" && path === `/design-service/my/draft/detail/${fx.DRAFT_ID}`)
+      return json({ draftInfo: fx.v2DraftDetail });
     if (method === "POST" && path === `/design-service/my/draft/${fx.DRAFT_ID}/submit`)
       return new Response("", { status: 200 });
     return undefined;
