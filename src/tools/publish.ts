@@ -543,6 +543,23 @@ function v3EditText(head: string, f: ReturnType<typeof v3DraftFacts>, extraNote?
   ].join("\n");
 }
 
+/**
+ * Is draft `id`, read as the v2 `draft`, really an edit draft of a published model? MakerWorld
+ * answers the v2 read of such a draft without its files and pictures (QUIRK-012), so the v2 path
+ * must not go on with it: saving that answer as the whole form could empty the edit draft.
+ */
+async function findEditDraft(
+  c: MakerWorldClient,
+  id: number,
+  draft: Draft,
+  signal: AbortSignal,
+): Promise<{ designId?: number } | undefined> {
+  if (!draft.designId && (draft.license || draft.modelFiles?.length)) return undefined;
+  const detail = await c.draftDetail(id, signal).catch(() => undefined);
+  if (!detail?.designId && !detail?.draftExtInfo && !draft.designId) return undefined;
+  return { designId: detail?.designId || draft.designId || undefined };
+}
+
 export function registerPublishTools(env: ToolEnv) {
   const { server, config } = env;
 
@@ -721,17 +738,13 @@ export function registerPublishTools(env: ToolEnv) {
         }
 
         const draft = await c.draft(id, signal);
-        if (draft.designId || (!draft.license && !draft.modelFiles?.length)) {
-          const detail = await c.draftDetail(id, signal).catch(() => undefined);
-          if (detail?.designId || detail?.draftExtInfo || draft.designId) {
-            const foundDesignId = detail?.designId ?? draft.designId;
-            throw new InputError(
-              foundDesignId
-                ? `Draft ${id} is an edit draft for published model ${foundDesignId}; pass design_id: ${foundDesignId}.`
-                : `Draft ${id} is a v3 edit draft; pass design_id for the published model.`,
-            );
-          }
-        }
+        const edit = await findEditDraft(c, id, draft, signal);
+        if (edit)
+          throw new InputError(
+            edit.designId
+              ? `Draft ${id} is an edit draft for published model ${edit.designId}; pass design_id: ${edit.designId}.`
+              : `Draft ${id} is a v3 edit draft; pass design_id for the published model.`,
+          );
         const facts = draftFacts(id, draft);
         const name = facts.title ? `"${facts.title}"` : `draft ${id}`;
         if (a.action === "delete_draft") {
@@ -966,6 +979,11 @@ export function registerPublishTools(env: ToolEnv) {
 
       const id = a.draft_id;
       const base = id ? await c.draft(id, signal) : emptyDraft();
+      const edit = id ? await findEditDraft(c, id, base, signal) : undefined;
+      if (edit)
+        throw new InputError(
+          `Draft ${id} is an edit draft for ${edit.designId ? `published model ${edit.designId}` : "a published model"}; update_draft would overwrite it. Change it with edit_published (${edit.designId ? `design_id: ${edit.designId}` : "design_id of that model"}, without draft_id).`,
+        );
       const modelBytes =
         modelFiles(base).reduce((sum, f) => sum + (f.modelSize ?? 0), 0) +
         local.filter((f) => f.kind === "model").reduce((sum, f) => sum + f.size, 0);
