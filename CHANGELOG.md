@@ -1,18 +1,28 @@
 # Changelog — MakerWorld MCP V2
 
-## Unreleased
+## 1.3.0 — 2026-12-31
+
+`publish_model` can now edit models that are already published. Changes are collected in a private edit draft and go to MakerWorld's review only after the user confirms.
 
 ### Edit published models (`publish_model`)
 
-- `publish_model` can now edit already-published models of the signed-in account via MakerWorld's v3 edit-draft flow (`edit_published`, `withdraw_draft`, plus `design_id` routing on `submit` and `delete_draft`):
-  - `edit_published` (`design_id`): opens or updates the v3 edit draft (`POST /design-service/edit/my/design/draft`, `GET /design-service/my/draft/detail/{id}`, `POST /design-service/update/design/v3/draft`) for metadata (`title`, `description`, `category_id`, `tags`, `license`, `visibility`), `cover`, adding/removing/replacing `photos` and `renders` (preserving `isRealLifePhoto: 0` on existing published photos and all existing print profiles), and adding/removing/replacing raw model `files` in `originModelFiles`. Refuses to save edits when the draft is already in review (`status === 10`), pointing to `withdraw_draft` first.
-  - `submit` (with `draft_id` + `design_id`): confirms before handing the edit draft to MakerWorld's review queue (`Reviewing`) and invalidates cached model reads. Calling `submit` or `delete_draft` on a v3 edit draft without `design_id` detects the v3 draft and asks for `design_id`.
-  - `update_draft` refuses a v3 edit draft before anything is uploaded and points to `edit_published`, so it cannot overwrite the draft with MakerWorld's shortened v2 answer.
-  - `withdraw_draft`: pulls a submitted edit draft back out of review (`POST /design-service/my/draft/{id}/withdraw`).
-  - `delete_draft` (with `draft_id` + `design_id`): discards an unpublished v3 edit draft after confirmation while leaving the live published model untouched.
-- Upload folder containment check (`resolveInsideDirs`) now resolves `realpath` first before checking `MW_UPLOAD_DIR` containment and opens the resolved path that was checked, keeping case-insensitive macOS volume paths working while blocking symlink escapes.
-- `putFile` network errors no longer include presigned upload URLs or query parameters.
-- Added payload snapshots for `edit published model`, `submit published edit`, `withdraw draft`, and `delete published edit` (`test/integration/payload-snapshots.test.ts`); existing v2 draft snapshots are unchanged.
+- `edit_published` (`design_id`) opens the edit draft of a published model of the signed-in account and saves changes to it: title, description, category, tags, license, visibility and cover, and photos, renders and raw model files, which can be added, removed or replaced. Print profiles stay as they are. While the draft is in review it refuses to save and points to `withdraw_draft`: MakerWorld would accept such changes, and they could go live without the user having confirmed them.
+- `submit` with `draft_id` and `design_id` shows what the edited model contains, asks the user and hands the draft to MakerWorld's review. The public page stays unchanged until MakerWorld approves the edit.
+- `withdraw_draft` pulls a submitted draft back out of review.
+- `delete_draft` with `draft_id` and `design_id` discards an edit draft after confirmation; the published model is not touched.
+- `submit` and `delete_draft` without `design_id` recognise an edit draft and ask for it. `update_draft` refuses an edit draft before anything is uploaded and points to `edit_published`: MakerWorld's older draft endpoint answers without the files and pictures of such a draft, and saving that answer could empty it.
+- New request snapshots: `edit published model`, `submit published edit`, `withdraw draft` and `delete published edit`. The existing ones are unchanged.
+
+### Fixes
+
+- A failed upload no longer puts the signed upload address into the error message.
+- `publish_model` uploads exactly the file it checked: symbolic links are resolved once, and the file a link points to must have an accepted extension too. On Windows, upload folders are compared without regard to case.
+
+### Project
+
+- `CLAUDE.md` is now `AGENTS.md`, which other coding agents read as well.
+- New notes on MakerWorld's edit drafts: QUIRK-008 to QUIRK-012; LIMIT-005 now covers the limits for edited models.
+- `@modelcontextprotocol/server` 2.6.0.
 
 ## 1.2.0 — 2026-12-20
 

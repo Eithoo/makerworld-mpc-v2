@@ -37,7 +37,7 @@ none of them; each entry says how it was found. Format: [README](README.md#entry
 
 ### LIMIT-005 Upload and picture limits of a model
 
-- **Area:** upload · **Status:** open · **Evidence:** bundle · **Last verified:** 2026-12-23 (unreleased)
+- **Area:** upload · **Status:** open · **Evidence:** bundle · **Last verified:** 2026-12-23 (v1.3.0)
 - **Limit:** One upload request names at most 20 files. A v2 draft accepts at most 16 photos and 16 renders; MakerWorld's v3 upload/edit form accepts at most 16 media items total (photos + renders + video), at most 10 tags, at most 100 raw model files (still capped at 1.5 GB), pictures up to 30 MB, and requires at least 3 real photos of a print before publishing.
 - **Server handling:** `publish_model` checks the limits before uploading and lists what is missing before publishing (`src/tools/publish.ts`).
 - **Reported:** n/a
