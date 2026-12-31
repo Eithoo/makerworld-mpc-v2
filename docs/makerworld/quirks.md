@@ -78,9 +78,9 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 ### QUIRK-010 Submitting a published-model edit enters moderation (`Reviewing`)
 
-- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
-- **Observed:** Submitting an `editDesign` draft via `POST /design-service/my/draft/{id}/submit` returns HTTP 200 and moves the draft to `Reviewing`; the public `GET /design-service/design/{id}` stays unchanged until MakerWorld's review approves it. Calling `POST /design-service/my/draft/{id}/withdraw` + `DELETE` cancels the pending review without affecting the live model.
-- **Server handling:** `publish_model` states clearly that submitted edits enter review and offers `withdraw_draft` (`src/tools/publish.ts`).
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-30 (unreleased)
+- **Observed:** Submitting an `editDesign` draft via `POST /design-service/my/draft/{id}/submit` returns HTTP 200 and moves the draft to `Reviewing`; the public `GET /design-service/design/{id}` stays unchanged until MakerWorld's review approves it. Calling `POST /design-service/my/draft/{id}/withdraw` + `DELETE` cancels the pending review without affecting the live model. While the draft is `Reviewing` (`status: 10`), `POST /design-service/update/design/v3/draft` still answers HTTP 200.
+- **Server handling:** `publish_model` states clearly that submitted edits enter review, refuses to save edits while the draft is in review and offers `withdraw_draft` (`src/tools/publish.ts`).
 - **Reported:** n/a
 - **Sources:** `test/integration/publish-tools.test.ts`
 
@@ -96,6 +96,6 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 - **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-30 (unreleased)
 - **Observed:** Calling the v2 endpoint `GET /design-service/my/draft/{id}` on an open v3 `editDesign` draft returns HTTP 200 with a v2-shaped object where `designId` is populated, while `draftExtInfo` and `realPictures` are absent and `license`, `modelSource`, `modelFiles`, and `designPictures` are empty.
-- **Server handling:** When `submit` or `delete_draft` is called without `design_id`, `publish_model` checks for this stripped/linked shape via `GET /design-service/my/draft/detail/{id}` and asks the caller to pass `design_id` instead of taking the v2 path (`src/tools/publish.ts`).
+- **Server handling:** When `submit` or `delete_draft` is called without `design_id`, `publish_model` checks for this stripped/linked shape via `GET /design-service/my/draft/detail/{id}` and asks the caller to pass `design_id` instead of taking the v2 path; `update_draft` does the same check and points to `edit_published` (`src/tools/publish.ts`).
 - **Reported:** n/a
 - **Sources:** `src/tools/publish.ts`

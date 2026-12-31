@@ -911,4 +911,36 @@ describe("publish_model published model editing (v3)", () => {
     expect(emptyDelete.isError, emptyDelete.text).toBeFalsy();
     expect(emptyDelete.text).toContain("Deleted draft");
   });
+
+  it("update_draft refuses a v3 edit draft before uploading or saving anything", async () => {
+    const { state, route } = v3DraftRoutes();
+    const a = api(route);
+    const s = await start(a);
+    const before = structuredClone(state.v3);
+
+    const res = await s.call("publish_model", {
+      action: "update_draft",
+      draft_id: fx.V3_DRAFT_ID,
+      title: "Key Tag v2",
+      files: [file("extra.stl")],
+    });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain(`edit_published (design_id: ${fx.PUBLISHED_DESIGN_ID}`);
+    expect(writes(a)).toEqual([]);
+    expect(state.uploads).toEqual([]);
+    expect(state.v3).toEqual(before);
+  });
+
+  it("update_draft still changes an empty v2 draft", async () => {
+    const { state, route } = draftRoutes({ ...fx.draft, designId: 0, license: "", modelFiles: [] });
+    const s = await start(api(route));
+
+    const res = await s.call("publish_model", {
+      action: "update_draft",
+      draft_id: fx.DRAFT_ID,
+      title: "Key Tag v2",
+    });
+    expect(res.isError, res.text).toBeFalsy();
+    expect(state.draft.title).toBe("Key Tag v2");
+  });
 });
