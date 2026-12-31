@@ -62,7 +62,7 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 ### QUIRK-008 v3 draft details wrap the payload under `draftInfo`
 
-- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (v1.3.0)
 - **Observed:** `GET /design-service/my/draft/detail/{id}` returns `{ draftInfo: { draftId, designId, modelId, version: 3, draftExtInfo } }`, unlike v2 `GET /design-service/my/draft/{id}` which returns the draft fields at the top level.
 - **Server handling:** `draftDetail` unwraps `draftInfo` when present (`src/mw/client.ts`).
 - **Reported:** n/a
@@ -70,7 +70,7 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 ### QUIRK-009 Existing `realPictures` on published-model edit drafts use `isRealLifePhoto: 0`
 
-- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (v1.3.0)
 - **Observed:** When opening an `editDesign` draft on a published model, `draftExtInfo.modelBaseInfo.realPictures` items come back with `isRealLifePhoto: 0`, whereas newly uploaded photos send `1` and renders send `-1`.
 - **Server handling:** Untouched `realPictures` entries keep their existing flags so editing a published model does not misclassify them (`src/tools/publish.ts`).
 - **Reported:** n/a
@@ -78,7 +78,7 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 ### QUIRK-010 Submitting a published-model edit enters moderation (`Reviewing`)
 
-- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-30 (unreleased)
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-30 (v1.3.0)
 - **Observed:** Submitting an `editDesign` draft via `POST /design-service/my/draft/{id}/submit` returns HTTP 200 and moves the draft to `Reviewing`; the public `GET /design-service/design/{id}` stays unchanged until MakerWorld's review approves it. Calling `POST /design-service/my/draft/{id}/withdraw` + `DELETE` cancels the pending review without affecting the live model. While the draft is `Reviewing` (`status: 10`), `POST /design-service/update/design/v3/draft` still answers HTTP 200.
 - **Server handling:** `publish_model` states clearly that submitted edits enter review, refuses to save edits while the draft is in review and offers `withdraw_draft` (`src/tools/publish.ts`).
 - **Reported:** n/a
@@ -86,7 +86,7 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 ### QUIRK-011 `/my/design/{id}/modelfile` answered 403 for a Bearer client
 
-- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (unreleased)
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-23 (v1.3.0)
 - **Observed:** Calling `GET /design-service/my/design/{id}/modelfile` with a valid Bearer token returned HTTP 403 (`{ code: -1 }`) on an owned model while v3 draft detail endpoints succeeded.
 - **Server handling:** Published-model file edits read `draftExtInfo.modelAssets.originModelFiles` from `GET /design-service/my/draft/detail/{id}` instead (`src/tools/publish.ts`).
 - **Reported:** no
@@ -94,7 +94,7 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 ### QUIRK-012 `GET /my/draft/{id}` returns a stripped v2-shaped payload for a v3 edit draft
 
-- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-30 (unreleased)
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-30 (v1.3.0)
 - **Observed:** Calling the v2 endpoint `GET /design-service/my/draft/{id}` on an open v3 `editDesign` draft returns HTTP 200 with a v2-shaped object where `designId` is populated, while `draftExtInfo` and `realPictures` are absent and `license`, `modelSource`, `modelFiles`, and `designPictures` are empty.
 - **Server handling:** When `submit` or `delete_draft` is called without `design_id`, `publish_model` checks for this stripped/linked shape via `GET /design-service/my/draft/detail/{id}` and asks the caller to pass `design_id` instead of taking the v2 path; `update_draft` does the same check and points to `edit_published` (`src/tools/publish.ts`).
 - **Reported:** n/a
@@ -102,7 +102,7 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 ### QUIRK-013 Plain v2 drafts have `draftExtInfo` in `draft/detail` too
 
-- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-31 (unreleased)
+- **Area:** drafts · **Status:** open · **Evidence:** live · **Last verified:** 2026-12-31 (v1.3.0)
 - **Observed:** `GET /design-service/my/draft/detail/{id}` on a plain v2 draft of a new model returns HTTP 200 with `designId: 0`, `version: 0` and a `draftExtInfo` whose `otherInfo.draftType` is `newDesign`. Only `designId` and `draftType` (`editDesign`) tell an edit draft apart. How the v2 read looks for a new model's draft with `version: 3` was not checked.
 - **Server handling:** `publish_model` takes a draft for an edit draft by `designId` or `draftType`, not by `draftExtInfo`. To be safe, `update_draft` also refuses a `version: 3` draft whose v2 read has no license and no model files, and points to the website (`src/tools/publish.ts`).
 - **Reported:** n/a
