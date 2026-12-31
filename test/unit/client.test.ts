@@ -12,6 +12,7 @@ import {
   servedUrl,
   Throttle,
 } from "../../src/mw/client.js";
+import { TOKEN } from "../fixtures/account.js";
 import { challenge, fakeApi, json } from "../helpers.js";
 
 function client(
@@ -448,5 +449,56 @@ describe("uploads", () => {
       ),
     ).toBe("https://makerworld.bblmw.com/makerworld/model/20261202/1/a.3mf");
     expect(servedUrl("https://b.s3.amazonaws.com/x.png?sig=1", "")).toBe("https://b.s3.amazonaws.com/x.png");
+  });
+
+  it("scrubs putFile network errors to error code only without leaking presigned query params", async () => {
+    const signedUrl =
+      "https://or-cloud-makerworld-prod.s3.us-west-2.amazonaws.com/makerworld/model/a.png?X-Amz-Signature=SECRET_SIG";
+    const netFail = fakeApi([
+      () => {
+        const err = new Error(`request to ${signedUrl} failed`);
+        (err as { cause?: unknown }).cause = { code: "ECONNRESET" };
+        throw err;
+      },
+    ]);
+    const e = await failure(
+      client(netFail, { token: TOKEN }).putFile(signedUrl, new Blob(["x"]), {
+        name: "a.png",
+        contentType: "image/png",
+      }),
+    );
+    expect(e.message).toContain("ECONNRESET");
+    expect(e.message).not.toContain("SECRET_SIG");
+    expect(e.message).not.toContain("X-Amz-Signature");
+  });
+});
+
+describe("v3 draft client methods", () => {
+  it("omits X-BBL-* headers and unwraps draftDetail responses safely", async () => {
+    const seenBblHeaders: (string | null)[] = [];
+    const api = fakeApi([
+      ({ path, headers }) => {
+        for (const name of [
+          "x-bbl-client-type",
+          "x-bbl-client-version",
+          "x-bbl-app-source",
+          "x-bbl-client-name",
+        ]) {
+          seenBblHeaders.push(headers.get(name));
+        }
+        if (path === "/design-service/edit/my/design/draft") return json({ id: 10 });
+        if (path === "/design-service/my/draft/detail/10")
+          return json({ draftInfo: { draftId: 10, modelId: "M1" } });
+        if (path === "/design-service/my/draft/detail/11") return json({ draftId: 11, modelId: "M2" });
+        if (path === "/design-service/my/draft/detail/12") return new Response(null, { status: 204 });
+        return undefined;
+      },
+    ]);
+    const c = client(api, { token: TOKEN });
+    await expect(c.openEditDraft({ designId: 40146, draftType: "editDesign" })).resolves.toEqual({ id: 10 });
+    await expect(c.draftDetail(10)).resolves.toMatchObject({ draftId: 10, modelId: "M1" });
+    await expect(c.draftDetail(11)).resolves.toMatchObject({ draftId: 11, modelId: "M2" });
+    await expect(c.draftDetail(12)).resolves.toEqual({});
+    expect(seenBblHeaders.every((v) => v === null)).toBe(true);
   });
 });

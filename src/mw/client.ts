@@ -29,6 +29,7 @@ import type {
   DesignHit,
   DownloadInfo,
   Draft,
+  DraftExtInfo,
   HistoryHit,
   HomepageNav,
   Instance,
@@ -44,6 +45,8 @@ import type {
   UploadUrls,
   UserHit,
   UserProfile,
+  V3DraftDetailResponse,
+  V3DraftInfo,
 } from "./types.js";
 
 export const DEFAULT_BASE_URL = "https://api.bambulab.com/v1";
@@ -926,12 +929,14 @@ export class MakerWorldClient {
       });
     } catch (err) {
       if (signal?.aborted) throw err;
+      const errObj = err as { cause?: { code?: string }; code?: string };
+      const code = errObj?.cause?.code ?? errObj?.code;
       throw new MakerWorldApiError(
         0,
         "",
         limit.timedOut()
           ? `Uploading ${file.name} took longer than ${Math.round(ms / 60_000)} minutes. Check the connection and retry.`
-          : `Could not upload ${file.name} (${String((err as Error)?.message ?? err)}). Check network connectivity and retry.`,
+          : `Could not upload ${file.name}${code ? ` (${code})` : ""}. Check network connectivity and retry.`,
       );
     }
     await res.body?.cancel().catch(() => undefined);
@@ -968,10 +973,38 @@ export class MakerWorldClient {
     await this.mine(`/design-service/my/draft/${id}`, { method: "PUT", body: draft, signal });
   }
   /** Hands the draft to MakerWorld's review; after it the model is public. */
-  async submitDraft(id: number, signal?: AbortSignal) {
+  async submitDraft(id: number, signal?: AbortSignal, designId?: number) {
     await this.mine(`/design-service/my/draft/${id}/submit`, { method: "POST", body: {}, signal });
+    if (designId) this.forget(`/design-service/design/${designId}`);
   }
-  async deleteDraft(id: number, signal?: AbortSignal) {
+  async deleteDraft(id: number, signal?: AbortSignal, designId?: number) {
     await this.mine(`/design-service/my/draft/${id}`, { method: "DELETE", body: {}, signal });
+    if (designId) this.forget(`/design-service/design/${designId}`);
+  }
+
+  openEditDraft(req: { designId: number; draftType: "editDesign" }, signal?: AbortSignal) {
+    return this.mine<CreatedDraft>("/design-service/edit/my/design/draft", {
+      method: "POST",
+      body: req,
+      signal,
+    });
+  }
+  async draftDetail(id: number, signal?: AbortSignal): Promise<V3DraftInfo> {
+    const res = await this.mine<V3DraftDetailResponse | V3DraftInfo | undefined>(
+      `/design-service/my/draft/detail/${id}`,
+      { signal },
+    );
+    return (res as V3DraftDetailResponse | undefined)?.draftInfo ?? (res as V3DraftInfo | undefined) ?? {};
+  }
+  updateV3Draft(draftId: number, draftExtInfo: DraftExtInfo, signal?: AbortSignal) {
+    return this.mine<CreatedDraft>("/design-service/update/design/v3/draft", {
+      method: "POST",
+      body: { draftId, draftExtInfo },
+      signal,
+    });
+  }
+  async withdrawDraft(id: number, signal?: AbortSignal, designId?: number) {
+    await this.mine(`/design-service/my/draft/${id}/withdraw`, { method: "POST", body: {}, signal });
+    if (designId) this.forget(`/design-service/design/${designId}`);
   }
 }
