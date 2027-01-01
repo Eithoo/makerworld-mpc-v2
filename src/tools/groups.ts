@@ -52,7 +52,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
   {
     title: "Publish models",
     emoji: "📤",
-    tools: ["publish_model"],
+    tools: ["publish_model", "manage_print_profile"],
     account: true,
   },
 ];
@@ -67,6 +67,7 @@ export const CONFIRMED_TOOLS: string[] = [
   "rate_print_profile",
   "delete_comment",
   "publish_model",
+  "manage_print_profile",
 ];
 
 export type ToolKind = "read" | "write" | "confirm";

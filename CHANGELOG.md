@@ -1,5 +1,14 @@
 # Changelog — MakerWorld MCP V2
 
+## Unreleased
+
+### Manage print profile visibility and order (`manage_print_profile`)
+
+- Added `manage_print_profile` (dedicated tool without an `outputSchema`, keeping `tools/list` output schema ceilings unchanged) for direct changes on published print profiles:
+  - `set_visibility` (`profile_id`, `visibility: "public" | "private"`, optional `design_id`): verifies the profile against `GET /design-service/design/{id}` or the account's published profiles, skips no-op calls (`status: 1` / `status: 3`), confirms with the user, and calls `PUT /design-service/my/instance/{id}/online` or `offline`.
+  - `reorder` (`design_id`, `profile_ids`): rejects duplicates, unknown ids, and missing profiles from the model, skips no-op calls, shows the numbered new order with profile titles for confirmation, and calls `PUT /design-service/design/{id}/instancesOrder`.
+- Added `QUIRK-014` (`docs/makerworld/quirks.md`) documenting offline print profile `status: 3` behavior and new request snapshots `set profile visibility` and `reorder print profiles` (`test/integration/payload-snapshots.test.ts`).
+
 ## 1.3.0 — 2026-12-31
 
 `publish_model` can now edit models that are already published. Changes are collected in a private edit draft and go to MakerWorld's review only after the user confirms.

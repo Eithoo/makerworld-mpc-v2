@@ -692,6 +692,30 @@ exports[`payload snapshots of the changing tools > remove from collection 1`] = 
 ]
 `;
 
+exports[`payload snapshots of the changing tools > reorder print profiles 1`] = `
+[
+  {
+    "auth": "token",
+    "request": "GET /design-user-service/my/profile",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-service/design/40999",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "instanceIds": [
+        109644,
+        40704,
+        555,
+      ],
+    },
+    "request": "PUT /design-service/design/40999/instancesOrder",
+  },
+]
+`;
+
 exports[`payload snapshots of the changing tools > reply 1`] = `
 [
   {
@@ -734,6 +758,26 @@ exports[`payload snapshots of the changing tools > save to default collection 1`
       ],
     },
     "request": "PUT /design-service/my/design/favoriteslist",
+  },
+]
+`;
+
+exports[`payload snapshots of the changing tools > set profile visibility 1`] = `
+[
+  {
+    "auth": "token",
+    "request": "GET /design-user-service/my/profile",
+  },
+  {
+    "auth": "token",
+    "request": "GET /design-service/design/40999",
+  },
+  {
+    "auth": "token",
+    "body": {
+      "id": 109644,
+    },
+    "request": "PUT /design-service/my/instance/109644/offline",
   },
 ]
 `;

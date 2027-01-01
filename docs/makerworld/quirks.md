@@ -107,3 +107,11 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 - **Server handling:** `publish_model` takes a draft for an edit draft by `designId` or `draftType`, not by `draftExtInfo`. To be safe, `update_draft` also refuses a `version: 3` draft whose v2 read has no license and no model files, and points to the website (`src/tools/publish.ts`).
 - **Reported:** n/a
 - **Sources:** `test/fixtures/publish.ts`
+
+### QUIRK-014 Hidden print profiles report `status: 3` to the owner and disappear for anonymous reads
+
+- **Area:** profiles · **Status:** open · **Evidence:** live · **Last verified:** 2027-01-01 (unreleased)
+- **Observed:** Calling `PUT /design-service/my/instance/{id}/offline` (`{ id }`) sets the profile's `status` from `1` to `3`. While offline, authenticated `GET /design-service/design/{id}` and `GET /design-service/my/instance/published` still include the profile with `status: 3`, while anonymous `GET /design-service/design/{id}` omits it. `PUT /design-service/my/instance/{id}/online` (`{ id }`) restores `status: 1`. On a single-profile model, `GET /design-service/design/{id}` reported `isDefault: false` while `GET /design-service/my/instance/published` reported `isDefault: true`.
+- **Server handling:** `manage_print_profile` (`set_visibility`) checks `status === 1` / `status === 3` before confirming or calling MakerWorld, returning early when already in the requested state (`src/tools/profiles.ts`).
+- **Reported:** n/a
+- **Sources:** `src/tools/profiles.ts` · `test/integration/profile-tools.test.ts`

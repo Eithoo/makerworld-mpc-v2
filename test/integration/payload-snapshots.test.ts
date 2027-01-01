@@ -15,13 +15,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TOKEN } from "../fixtures/account.js";
+import { myProfile, TOKEN } from "../fixtures/account.js";
+import * as data from "../fixtures/data.js";
 import * as fx from "../fixtures/publish.js";
 import {
   accountRoutes,
   connect,
   draftRoutes,
   fakeApi,
+  json,
   publicRoutes,
   v3DraftRoutes,
   writeRoutes,
@@ -120,6 +122,27 @@ const CORPUS: [name: string, tool: string, args: Args][] = [
       user_confirmed: true,
     },
   ],
+  [
+    "set profile visibility",
+    "manage_print_profile",
+    {
+      action: "set_visibility",
+      design_id: 40999,
+      profile_id: 109644,
+      visibility: "private",
+      user_confirmed: true,
+    },
+  ],
+  [
+    "reorder print profiles",
+    "manage_print_profile",
+    {
+      action: "reorder",
+      design_id: 40999,
+      profile_ids: [109644, 40704, 555],
+      user_confirmed: true,
+    },
+  ],
 ];
 
 const UPLOAD_NAME = /\d{4}-\d\d-\d\d_[0-9a-f]+(\.[a-z0-9]+)/g;
@@ -148,7 +171,17 @@ describe("payload snapshots of the changing tools", () => {
       // A complete draft, so submitting has all it needs.
       const { route } = draftRoutes(fx.completeDraft);
       const { route: v3Route } = v3DraftRoutes(fx.v3DraftInfo);
-      const api = fakeApi([v3Route, route, ...accountRoutes, writeRoutes, ...publicRoutes]);
+      const api = fakeApi([
+        ({ method, path }) =>
+          method === "GET" && path === "/design-service/design/40999"
+            ? json({ ...data.design, id: 40999, designCreator: myProfile })
+            : undefined,
+        v3Route,
+        route,
+        ...accountRoutes,
+        writeRoutes,
+        ...publicRoutes,
+      ]);
       const since = Date.now() - 1000;
       // The test files are in `dir`: the download folder, and so the upload folder.
       const s = await connect(api, { token: TOKEN, env: { MW_DOWNLOAD_DIR: dir } });

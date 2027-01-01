@@ -502,3 +502,54 @@ describe("v3 draft client methods", () => {
     expect(seenBblHeaders.every((v) => v === null)).toBe(true);
   });
 });
+
+describe("print profile visibility and order client methods", () => {
+  it("toggles online/offline (with or without designId) and reorders profiles while invalidating design cache and omitting X-BBL-* headers", async () => {
+    let designHits = 0;
+    const seenBblHeaders: (string | null)[] = [];
+    const api = fakeApi([
+      ({ method, path, headers }) => {
+        for (const name of [
+          "x-bbl-client-type",
+          "x-bbl-client-version",
+          "x-bbl-app-source",
+          "x-bbl-client-name",
+        ]) {
+          seenBblHeaders.push(headers.get(name));
+        }
+        if (method === "GET" && path === "/design-service/design/40146") {
+          designHits++;
+          return json({ id: 40146, title: "Benchy" });
+        }
+        if (
+          method === "PUT" &&
+          (/^\/design-service\/my\/instance\/109644\/(online|offline)$/.test(path) ||
+            path === "/design-service/design/40146/instancesOrder")
+        ) {
+          return new Response("", { status: 200 });
+        }
+        return undefined;
+      },
+    ]);
+    const c = client(api, { token: TOKEN });
+    await c.design(40146);
+    await c.setPrintProfileOnline(109644, false, undefined, 40146);
+    await c.design(40146);
+    expect(designHits).toBe(2);
+
+    // Without designId, cached design reads are still invalidated.
+    await c.setPrintProfileOnline(109644, true);
+    await c.design(40146);
+    expect(designHits).toBe(3);
+
+    await c.reorderPrintProfiles(40146, [109644, 40704]);
+    await c.design(40146);
+    expect(designHits).toBe(4);
+    expect(seenBblHeaders.every((v) => v === null)).toBe(true);
+    expect(api.calls.filter((r) => r.method === "PUT").map((r) => [r.path, JSON.parse(r.body)])).toEqual([
+      ["/design-service/my/instance/109644/offline", { id: 109644 }],
+      ["/design-service/my/instance/109644/online", { id: 109644 }],
+      ["/design-service/design/40146/instancesOrder", { instanceIds: [109644, 40704] }],
+    ]);
+  });
+});

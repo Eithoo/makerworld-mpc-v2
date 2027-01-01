@@ -1007,4 +1007,22 @@ export class MakerWorldClient {
     await this.mine(`/design-service/my/draft/${id}/withdraw`, { method: "POST", body: {}, signal });
     if (designId) this.forget(`/design-service/design/${designId}`);
   }
+
+  // ---------------------------------------------------------------- account: print profiles
+  async setPrintProfileOnline(instanceId: number, online: boolean, signal?: AbortSignal, designId?: number) {
+    await this.mine(`/design-service/my/instance/${instanceId}/${online ? "online" : "offline"}`, {
+      method: "PUT",
+      body: { id: instanceId },
+      signal,
+    });
+    this.forget(designId ? `/design-service/design/${designId}` : "/design-service/design/");
+  }
+  async reorderPrintProfiles(designId: number, instanceIds: number[], signal?: AbortSignal) {
+    await this.mine(`/design-service/design/${designId}/instancesOrder`, {
+      method: "PUT",
+      body: { instanceIds },
+      signal,
+    });
+    this.forget(`/design-service/design/${designId}`);
+  }
 }
