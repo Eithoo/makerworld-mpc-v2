@@ -619,6 +619,11 @@ export class MakerWorldClient {
   design(id: number, signal?: AbortSignal) {
     return this.request<DesignDetail>(`/design-service/design/${id}`, { signal, cache: "medium" });
   }
+  /** The model as it is now, for checks before a change: the cached answer may be minutes old. */
+  designFresh(id: number, signal?: AbortSignal) {
+    this.forget(`/design-service/design/${id}`);
+    return this.design(id, signal);
+  }
   relatedModels(id: number, p: PageParams, signal?: AbortSignal) {
     return this.request<Page<DesignHit>>(`/search-service/design/${id}/relate`, {
       query: { offset: p.offset ?? 0, limit: p.limit ?? 20, scene: 1 },

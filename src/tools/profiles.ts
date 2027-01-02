@@ -3,7 +3,8 @@
  * changing visibility (`set_visibility`: online/offline) and reordering profiles (`reorder`).
  *
  * Both actions change the live public model page immediately, so both verify the target profile(s)
- * against MakerWorld before asking the user for confirmation.
+ * against a fresh read from MakerWorld before asking the user for confirmation. Visibility is for the
+ * account's own profiles only: hiding other people's profiles on an own model is a different call.
  */
 import * as z from "zod/v4";
 import type { MakerWorldClient } from "../mw/client.js";
@@ -30,8 +31,6 @@ const MAX_PROFILES = 200;
 /** Published print profiles of the account scanned when `design_id` is omitted (4 pages of 50). */
 const PROFILE_LOOKUP = 200;
 const PROFILE_PAGE_SIZE = 50;
-
-const beyondLookup = `It is not among the first ${PROFILE_LOOKUP} print profiles of the account, which is as far as this tool looks`;
 
 /**
  * Looks up `profileId` among the signed-in account's published print profiles.
@@ -121,47 +120,44 @@ export function registerProfileTools(env: ToolEnv) {
         const profileId = a.profile_id;
         const targetStatus = a.visibility === "public" ? 1 : 3;
 
-        let profile: Instance | undefined;
-        let modelTitle: string | undefined;
-        let modelOwner = "";
-        let profileOwner = "";
-        let uncheckedNote = "";
+        let profile: Instance;
+        let where = "";
         if (a.design_id) {
-          const [design, me] = await Promise.all([c.design(a.design_id, signal), c.myProfile(signal)]);
-          profile = (design.instances ?? []).find((inst) => inst.id === profileId);
-          if (!profile) {
+          const [design, me] = await Promise.all([c.designFresh(a.design_id, signal), c.myProfile(signal)]);
+          const found = (design.instances ?? []).find((inst) => inst.id === profileId);
+          if (!found) {
             throw new InputError(`Print profile ${profileId} was not found on model ${a.design_id}.`);
           }
-          const designUid = design.designCreator?.uid;
-          const profileUid = profile.instanceCreator?.uid;
-          if (me.uid && designUid && profileUid && profileUid !== me.uid && designUid !== me.uid) {
+          const profileUid = found.instanceCreator?.uid;
+          if (!me.uid || !profileUid) {
             throw new InputError(
-              `Print profile ${profileId} on model ${a.design_id} belongs to another creator; you can only change visibility of your own profiles.`,
+              `MakerWorld did not say who created print profile ${profileId}, so nothing was changed. Change its visibility on makerworld.com.`,
             );
           }
-          modelTitle = dialogTitle(design.title, `model ${a.design_id}`);
-          modelOwner = ownerTag(design.designCreator?.handle, designUid, me.uid);
-          profileOwner = ownerTag(profile.instanceCreator?.handle, profileUid, me.uid);
+          if (profileUid !== me.uid) {
+            throw new InputError(
+              `Print profile ${profileId} on model ${a.design_id} belongs to another creator (${ownerLabel(found.instanceCreator?.handle, profileUid)}); this tool only changes the visibility of the account's own profiles, also on its own models.`,
+            );
+          }
+          profile = found;
+          const modelOwner = ownerTag(design.designCreator?.handle, design.designCreator?.uid, me.uid);
+          where = ` on "${dialogTitle(design.title, `model ${a.design_id}`)}" (${a.design_id})${modelOwner}`;
         } else {
           const found = await findOwnProfile(c, profileId, signal);
           if (!found.profile) {
-            if (found.complete) {
-              throw new InputError(
-                `Print profile ${profileId} was not found among your published print profiles (list_my_models, kind: print_profiles).`,
-              );
-            }
-            uncheckedNote = ` (${beyondLookup})`;
+            throw new InputError(
+              found.complete
+                ? `Print profile ${profileId} was not found among your published print profiles (list_my_models, kind: print_profiles).`
+                : `Print profile ${profileId} is not among the first ${PROFILE_LOOKUP} print profiles of the account, which is as far as this tool looks. Pass design_id (the model it belongs to) so it can be checked there.`,
+            );
           }
           profile = found.profile;
         }
 
-        const target = profile
-          ? `"${dialogTitle(profile.title, `profile ${profileId}`)}" (${profileId})${profileOwner}`
-          : String(profileId);
-        const where = a.design_id && modelTitle ? ` on "${modelTitle}" (${a.design_id})${modelOwner}` : "";
-        const untrustedNote = profile || modelTitle ? ` Names in quotes ${UNTRUSTED}.` : "";
+        const target = `"${dialogTitle(profile.title, `profile ${profileId}`)}" (${profileId})`;
+        const untrustedNote = ` Names in quotes ${UNTRUSTED}.`;
 
-        if (profile?.status === targetStatus) {
+        if (profile.status === targetStatus) {
           return text(
             `Print profile ${target}${where} is already ${a.visibility}; nothing changed.${untrustedNote}`,
             {
@@ -180,7 +176,7 @@ export function registerProfileTools(env: ToolEnv) {
           a.visibility === "public"
             ? "This makes the profile publicly visible right away."
             : "This hides the profile from public visitors right away.";
-        const prompt = `Set print profile ${target}${where} on MakerWorld to ${a.visibility}?${uncheckedNote} ${effect}`;
+        const prompt = `Set print profile ${target}${where} on MakerWorld to ${a.visibility}? ${effect}`;
 
         const stop = notConfirmed(
           confirmAction(server, ctx, prompt, a.user_confirmed, config.requireElicitation),
@@ -223,7 +219,7 @@ export function registerProfileTools(env: ToolEnv) {
         throw new InputError("profile_ids contains duplicate profile ids.");
       }
 
-      const [design, me] = await Promise.all([c.design(a.design_id, signal), c.myProfile(signal)]);
+      const [design, me] = await Promise.all([c.designFresh(a.design_id, signal), c.myProfile(signal)]);
       const designUid = design.designCreator?.uid;
       if (me.uid && designUid && designUid !== me.uid) {
         throw new InputError(

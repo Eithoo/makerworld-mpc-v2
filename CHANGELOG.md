@@ -5,8 +5,10 @@
 ### Manage print profile visibility and order (`manage_print_profile`)
 
 - Added `manage_print_profile` (dedicated tool without an `outputSchema`, keeping `tools/list` output schema ceilings unchanged) for direct changes on published print profiles:
-  - `set_visibility` (`profile_id`, `visibility: "public" | "private"`, optional `design_id`): verifies the profile against `GET /design-service/design/{id}` or the account's published profiles, skips no-op calls (`status: 1` / `status: 3`), confirms with the user, and calls `PUT /design-service/my/instance/{id}/online` or `offline`.
+  - `set_visibility` (`profile_id`, `visibility: "public" | "private"`, optional `design_id`): works on the account's own profiles only (other people's profiles are refused, also on an own model), verifies the profile against a fresh `GET /design-service/design/{id}` or the account's first 200 published profiles, skips no-op calls (`status: 1` / `status: 3`), confirms with the user, and calls `PUT /design-service/my/instance/{id}/online` or `offline`.
   - `reorder` (`design_id`, `profile_ids`): rejects duplicates, unknown ids, and missing profiles from the model, skips no-op calls, shows the numbered new order with profile titles for confirmation, and calls `PUT /design-service/design/{id}/instancesOrder`.
+  - Both read the model fresh instead of from the 5-minute cache, so a change made on the website in the meantime is seen.
+- Added `UNCHECKED-003` (`docs/makerworld/unverified.md`): an actual `reorder` has not been run live yet.
 - Added `QUIRK-014` (`docs/makerworld/quirks.md`) documenting offline print profile `status: 3` behavior and new request snapshots `set profile visibility` and `reorder print profiles` (`test/integration/payload-snapshots.test.ts`).
 
 ## 1.3.0 — 2026-12-31

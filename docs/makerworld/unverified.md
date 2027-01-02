@@ -22,3 +22,12 @@ go-ahead; see [Checking entries live](README.md#checking-entries-live)). Format:
 - **Server handling:** Photos are read from `realPictures` and from pictures marked `isRealLifePhoto` in the other list (`src/tools/publish.ts`).
 - **Reported:** n/a
 - **Sources:** CHANGELOG 1.0.0
+
+### UNCHECKED-003 Reordering the print profiles of a model
+
+- **Area:** profiles · **Status:** unconfirmed · **Evidence:** bundle · **Last verified:** never
+- **Call:** `PUT /design-service/design/{id}/instancesOrder` with `{ instanceIds }` (all print profiles of the model in the new order) changes their order on the model page. Only the case without a change was tried live, which sends no request.
+- **How to check:** Needs a published test model with at least two print profiles. Change the order with `manage_print_profile` (`action: "reorder"`), compare `instances` of `GET /design-service/design/{id}` and the website, then restore the old order.
+- **Server handling:** `manage_print_profile` sends the call only for the account's own models, with the complete list and after confirmation (`src/tools/profiles.ts`).
+- **Reported:** n/a
+- **Sources:** `src/tools/profiles.ts` · `test/integration/payload-snapshots.test.ts`

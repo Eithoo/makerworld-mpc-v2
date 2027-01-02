@@ -112,6 +112,6 @@ clearly intended and `no` where Bambu Lab might want to change it. Format:
 
 - **Area:** profiles · **Status:** open · **Evidence:** live · **Last verified:** 2027-01-01 (unreleased)
 - **Observed:** Calling `PUT /design-service/my/instance/{id}/offline` (`{ id }`) sets the profile's `status` from `1` to `3`. While offline, authenticated `GET /design-service/design/{id}` and `GET /design-service/my/instance/published` still include the profile with `status: 3`, while anonymous `GET /design-service/design/{id}` omits it. `PUT /design-service/my/instance/{id}/online` (`{ id }`) restores `status: 1`. On a single-profile model, `GET /design-service/design/{id}` reported `isDefault: false` while `GET /design-service/my/instance/published` reported `isDefault: true`.
-- **Server handling:** `manage_print_profile` (`set_visibility`) checks `status === 1` / `status === 3` before confirming or calling MakerWorld, returning early when already in the requested state (`src/tools/profiles.ts`).
+- **Server handling:** `manage_print_profile` (`set_visibility`) reads the model fresh and checks `status === 1` / `status === 3` before confirming or calling MakerWorld, returning early when already in the requested state (`src/tools/profiles.ts`).
 - **Reported:** n/a
 - **Sources:** `src/tools/profiles.ts` · `test/integration/profile-tools.test.ts`

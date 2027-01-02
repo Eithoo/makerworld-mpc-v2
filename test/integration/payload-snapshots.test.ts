@@ -174,7 +174,15 @@ describe("payload snapshots of the changing tools", () => {
       const api = fakeApi([
         ({ method, path }) =>
           method === "GET" && path === "/design-service/design/40999"
-            ? json({ ...data.design, id: 40999, designCreator: myProfile })
+            ? json({
+                ...data.design,
+                id: 40999,
+                designCreator: myProfile,
+                // Visibility can be changed for own profiles only.
+                instances: data.design.instances.map((i) =>
+                  i.id === 109644 ? { ...i, instanceCreator: myProfile } : i,
+                ),
+              })
             : undefined,
         v3Route,
         route,

@@ -5,9 +5,12 @@ import { accountRoutes, connect, fakeApi, json, publicRoutes, writeRoutes } from
 
 const OWN_MODEL_ID = 40999;
 
+/** A model of the signed-in account: profile 109644 is its own, 40704 and 555 are by other people. */
 function ownDesign(extra: Record<string, unknown> = {}) {
+  const design = structuredClone(data.design);
+  Object.assign(design.instances[1]!, { instanceCreator: myProfile });
   return {
-    ...structuredClone(data.design),
+    ...design,
     id: OWN_MODEL_ID,
     designCreator: myProfile,
     ...extra,
@@ -135,6 +138,94 @@ describe("manage_print_profile", () => {
     }
   });
 
+  it("changes only the account's own profiles, on its own and on other people's models", async () => {
+    const foreignModel = { ...ownDesign(), id: 40146, designCreator: data.design.designCreator };
+    const noCreator = ownDesign({ id: 41000 });
+    Object.assign(noCreator.instances[1]!, { instanceCreator: undefined });
+    const designs: Record<string, unknown> = {
+      [`/design-service/design/${OWN_MODEL_ID}`]: ownDesign(),
+      "/design-service/design/40146": foreignModel,
+      "/design-service/design/41000": noCreator,
+    };
+    const api = fakeApi([
+      ({ method, path }) => (method === "GET" && designs[path] ? json(designs[path]) : undefined),
+      ...accountRoutes,
+      writeRoutes,
+      ...publicRoutes,
+    ]);
+    const s = await connect(api, { token: TOKEN });
+    const hide = (design_id: number, profile_id: number) =>
+      s.call("manage_print_profile", {
+        action: "set_visibility",
+        design_id,
+        profile_id,
+        visibility: "private",
+        user_confirmed: true,
+      });
+    const puts = () => api.calls.filter((c) => c.method === "PUT").map((c) => c.path);
+    try {
+      // Someone else's profile on an own model.
+      const other = await hide(OWN_MODEL_ID, 555);
+      expect(other.isError).toBe(true);
+      expect(other.text).toContain("belongs to another creator (@printpal)");
+
+      // No creator in the answer: nobody can tell whose profile it is.
+      const unknown = await hide(41000, 109644);
+      expect(unknown.isError).toBe(true);
+      expect(unknown.text).toContain("did not say who created");
+      expect(puts()).toEqual([]);
+
+      // An own profile on someone else's model.
+      const own = await hide(40146, 109644);
+      expect(own.isError, own.text).toBeFalsy();
+      expect(own.text).toContain("by @");
+      expect(puts()).toEqual(["/design-service/my/instance/109644/offline"]);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it("checks against the model as it is now, not against a cached answer", async () => {
+    const design = ownDesign();
+    Object.assign(design.instances[1]!, { status: 1 });
+    const api = fakeApi([
+      ({ method, path }) =>
+        method === "GET" && path === `/design-service/design/${OWN_MODEL_ID}` ? json(design) : undefined,
+      ...accountRoutes,
+      writeRoutes,
+      ...publicRoutes,
+    ]);
+    const s = await connect(api, { token: TOKEN });
+    const show = () =>
+      s.call("manage_print_profile", {
+        action: "set_visibility",
+        design_id: OWN_MODEL_ID,
+        profile_id: 109644,
+        visibility: "public",
+        user_confirmed: true,
+      });
+    const reorder = () =>
+      s.call("manage_print_profile", {
+        action: "reorder",
+        design_id: OWN_MODEL_ID,
+        profile_ids: [40704, 109644, 555],
+        user_confirmed: true,
+      });
+    try {
+      expect((await show()).structured?.changed).toBe(false);
+      // Hidden on the website in the meantime.
+      Object.assign(design.instances[1]!, { status: 3 });
+      expect((await show()).structured?.changed).toBe(true);
+
+      expect((await reorder()).structured?.changed).toBe(false);
+      // Reordered on the website in the meantime.
+      design.instances.reverse();
+      expect((await reorder()).structured?.changed).toBe(true);
+    } finally {
+      await s.close();
+    }
+  });
+
   it("looks up profile without design_id across myPrintProfiles and handles >200 profiles cleanly", async () => {
     const api = fakeApi([...accountRoutes, writeRoutes, ...publicRoutes]);
     const s = await connect(api, { token: TOKEN });
@@ -170,7 +261,7 @@ describe("manage_print_profile", () => {
       await s.close();
     }
 
-    // Incomplete lookup (> 200 profiles) warns in prompt and keeps post-success text clean
+    // Not found in an incomplete lookup (> 200 profiles): asks for design_id, also when confirmed
     const manyApi = fakeApi([
       ({ method, path, query }) => {
         if (method === "GET" && path === "/design-service/my/instance/published") {
@@ -189,23 +280,16 @@ describe("manage_print_profile", () => {
     ]);
     const sMany = await connect(manyApi, { token: TOKEN });
     try {
-      const warn = await sMany.call("manage_print_profile", {
-        action: "set_visibility",
-        profile_id: 999999,
-        visibility: "private",
-      });
-      expect(warn.isError).toBe(true);
-      expect(warn.text).toContain("not among the first 200 print profiles");
-      expect(warn.text).toContain("user_confirmed: true");
-
-      const done = await sMany.call("manage_print_profile", {
+      const beyond = await sMany.call("manage_print_profile", {
         action: "set_visibility",
         profile_id: 999999,
         visibility: "private",
         user_confirmed: true,
       });
-      expect(done.isError).toBeFalsy();
-      expect(done.text).toBe("Print profile 999999 is now private.");
+      expect(beyond.isError).toBe(true);
+      expect(beyond.text).toContain("not among the first 200 print profiles");
+      expect(beyond.text).toContain("Pass design_id");
+      expect(manyApi.calls.filter((c) => c.method === "PUT")).toEqual([]);
     } finally {
       await sMany.close();
     }
